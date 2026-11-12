@@ -1,0 +1,3245 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vision — ao vivo</title>
+  <style>
+    :root {
+      --fundo: #12110f;
+      --papel: #1c1a17;
+      --tinta: #f4f1ea;
+      --muted: #b7b0a4;
+      --linha: #3a342c;
+      --marca: #3ddc97;
+      --alerta: #f0a06a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--fundo);
+      color: var(--tinta);
+      font: 16px/1.4 ui-sans-serif, system-ui, sans-serif;
+    }
+    header, main, section, footer { width: min(1440px, calc(100% - 24px)); margin-inline: auto; }
+    header { display: flex; justify-content: space-between; gap: 16px; align-items: end; padding: 18px 0 10px; flex-wrap: wrap; }
+    h1 { font-size: 1.4rem; margin: 0; letter-spacing: -0.03em; }
+    h2 { margin: 0 0 8px; font-size: 0.95rem; }
+    .olho { margin: 2px 0 0; color: var(--muted); }
+    .estado { display: flex; gap: 8px; flex-wrap: wrap; }
+    .estado span, .cartao {
+      background: var(--papel);
+      border: 1px solid var(--linha);
+      border-radius: 12px;
+      padding: 8px 12px;
+    }
+    .estado strong, .cartao strong { display: block; font-size: 1.25rem; }
+    .estado em, .cartao em { font-style: normal; color: var(--muted); font-size: 0.78rem; }
+    #latencia { color: var(--marca); }
+    main { display: block; }
+    .estado span.balao { position: relative; cursor: help; }
+    .estado span.balao:hover::after,
+    .estado span.balao:focus-visible::after {
+      content: attr(data-balao);
+      position: absolute;
+      z-index: 6;
+      right: 0;
+      top: calc(100% + 6px);
+      width: min(280px, 70vw);
+      padding: 8px 10px;
+      background: #2a2620;
+      color: var(--tinta);
+      border: 1px solid var(--linha);
+      border-radius: 10px;
+      font-size: 0.78rem;
+      font-style: normal;
+      line-height: 1.35;
+    }
+    .telas {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .telas > div, .linha-unica { background: var(--papel); border: 1px solid var(--linha); border-radius: 16px; padding: 10px; }
+    .linha-unica input[type="range"] { width: 100%; accent-color: var(--marca); margin-top: 8px; }
+    .cena, aside, .bloco, .feed { background: var(--papel); border: 1px solid var(--linha); border-radius: 16px; }
+    .cena, aside, .bloco, .feed { padding: 12px; }
+    .cena { padding: 10px; }
+    canvas, video { width: 100%; height: auto; background: #000; border-radius: 10px; display: block; }
+    video[hidden], canvas[hidden], .nota-fonte[hidden] { display: none; }
+    .nota-fonte { margin: 6px 0; }
+    #mapa { width: 100%; height: auto; background: #101820; border-radius: 10px; }
+    .cameras { display: grid; gap: 10px; }
+    .legenda { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin: 8px 0 0; color: var(--muted); font-size: 0.78rem; }
+    .legenda i { display: inline-block; width: 9px; height: 9px; border-radius: 99px; margin-right: 5px; }
+    .vistas { display: inline-flex; gap: 6px; }
+    .tabela-rola { max-height: 280px; overflow: auto; margin-top: 8px; }
+    #tabela-mapa, #tabela-transito { margin-top: 0; }
+    #tabela-mapa th, #tabela-transito th { color: var(--muted); font-size: 0.78rem; font-weight: 600; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    body.sem-registros .registros { display: none; }
+    #aviso { margin: 8px 2px 0; color: var(--alerta); min-height: 1.2em; }
+    .cartao { margin-top: 8px; }
+    .bloco, .feed { margin-top: 12px; }
+    ul { list-style: none; margin: 0; padding: 0; }
+    li { padding: 8px 0; border-bottom: 1px solid var(--linha); color: var(--muted); }
+    li b { color: var(--tinta); font-weight: 600; }
+    .passagem { display: flex; gap: 10px; align-items: center; }
+    .passagem button { padding: 0; border: 0; background: transparent; cursor: pointer; }
+    .passagem img { width: 96px; height: 54px; object-fit: cover; border-radius: 8px; background: #000; }
+    button, .abas button {
+      font: inherit;
+      color: var(--tinta);
+      background: var(--fundo);
+      border: 1px solid var(--linha);
+      border-radius: 999px;
+      padding: 6px 12px;
+      cursor: pointer;
+    }
+    button[aria-pressed="true"] { border-color: var(--marca); color: var(--marca); }
+    button:focus-visible, video:focus-visible, a:focus-visible { outline: 2px solid var(--marca); outline-offset: 2px; }
+    .videos { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 12px; }
+    #lista-videos { max-height: 320px; overflow: auto; }
+    #lista-videos button { display: block; width: 100%; text-align: left; border-radius: 10px; margin-bottom: 6px; }
+    .abas { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .trilho { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) 2.5rem; gap: 8px; align-items: center; margin: 4px 0; color: var(--muted); }
+    .trilho i { display: block; height: 10px; background: var(--marca); border-radius: 99px; }
+    .grade-ind { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(280px, 0.9fr); gap: 16px; align-items: start; }
+    canvas.grafico { width: 100%; height: auto; background: #12110f; border-radius: 10px; display: block; }
+    #tabela-detalhe img { width: 112px; height: 63px; object-fit: cover; border-radius: 8px; background: #000; }
+    #tabela-detalhe button { padding: 0; border: 0; background: transparent; }
+    tr.marcada { background: #24362c; outline: 2px solid var(--marca); outline-offset: -2px; }
+    #objetos tr[data-chave], #tabela-analise tbody tr[data-chave], #tabela-hora tbody tr[data-chave] { cursor: pointer; }
+    .passagens { margin-top: 10px; }
+    .passagens-tempos { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 8px; }
+    .passagens-tempos button { flex: 0 0 auto; min-height: 44px; border-radius: 12px; }
+    .filtro { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+    #reproducao { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(220px, 0.8fr); gap: 12px; align-items: start; margin-top: 8px; }
+    #quadro-hora { width: 100%; height: auto; border-radius: 10px; background: #000; display: block; }
+    #faixa-tempo { display: flex; gap: 8px; overflow-x: auto; padding: 8px 0 2px; }
+    #faixa-tempo button, #abrir-quadro { padding: 0; border-radius: 8px; flex: 0 0 auto; background: transparent; }
+    #abrir-quadro { border: 0; width: 100%; }
+    #faixa-tempo img { width: 128px; height: 72px; object-fit: cover; display: block; border-radius: 8px; }
+    #faixa-recortes { display: flex; gap: 10px; overflow-x: auto; padding-top: 8px; }
+    .recorte { margin: 0; flex: 0 0 auto; width: 120px; }
+    .recorte button { padding: 0; border: 0; background: transparent; border-radius: 8px; }
+    .recorte img { width: 120px; height: 160px; object-fit: cover; display: block; border-radius: 8px; background: #000; }
+    .recorte figcaption { color: var(--muted); font-size: 0.75rem; margin-top: 4px; }
+    #tabela-hora { margin-top: 0; }
+    #tabela-hora th { color: var(--muted); font-size: 0.78rem; font-weight: 600; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--linha); }
+    caption { text-align: left; color: var(--muted); margin-bottom: 6px; }
+    dialog { border: 1px solid var(--linha); border-radius: 16px; background: var(--papel); color: var(--tinta); padding: 12px; max-width: min(960px, 100% - 24px); }
+    dialog img { width: 100%; height: auto; border-radius: 10px; background: #000; }
+    dialog::backdrop { background: rgba(0, 0, 0, 0.72); }
+    @media (max-width: 800px) {
+      .telas { grid-template-columns: 1fr 1fr; }
+      .videos, .grade-ind, #reproducao { grid-template-columns: 1fr; }
+      .passagens-tempos button { min-width: 46%; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Vision</h1>
+      <p class="olho">Vídeo ao vivo e recortes com o rosto visível, para reconhecer quem entra e quem sai. O registro pode sair da tela.</p>
+    </div>
+    <div class="estado">
+      <span class="balao" tabindex="0" data-balao="Total de pessoas diferentes mapeadas hoje. A entrada e a saída somam pessoas distintas: a mesma pessoa, na mesma câmera, conta uma vez, mesmo que tenha passado várias."><em>Hoje</em><strong id="pessoas-total">—</strong></span>
+      <span class="balao" tabindex="0" data-balao="Pessoas diferentes que a câmera da entrada mapeou hoje. Cada pessoa entra uma vez nesta conta."><em>Entrada</em><strong id="pessoas-entrada">—</strong></span>
+      <span class="balao" tabindex="0" data-balao="Pessoas diferentes que a câmera da saída mapeou hoje. Cada pessoa entra uma vez nesta conta."><em>Saída</em><strong id="pessoas-saida">—</strong></span>
+      <span class="balao" tabindex="0" data-balao="Tempo entre a leitura do quadro e o instante em que ele aparece nesta tela. Mostra se a análise está atrasada."><em>atraso</em><strong id="latencia">—</strong></span>
+      <span class="balao" tabindex="0" data-balao="Quadros que a análise termina por segundo. O arquivo das câmeras corre no tempo dele; este número é o ritmo do detector."><em>quadros/s</em><strong id="fps">—</strong></span>
+      <span class="balao" tabindex="0" data-balao="Diz se o trecho anotado está sendo gravado em disco. Desligada significa que nenhum segmento novo está aberto."><em>gravação</em><strong id="gravacao">desligada</strong></span>
+      <button type="button" id="ocultar-registros" aria-pressed="false" aria-controls="registros">Ocultar registros</button>
+    </div>
+  </header>
+  <section class="telas" aria-label="Câmeras">
+    <div>
+      <h2>Câmera Entrada</h2>
+      <video id="fonte-ida" hidden muted playsinline aria-label="Arquivo da entrada, usado só para a duração"></video>
+      <canvas id="vista-ida" hidden aria-label="Câmera Entrada, o mesmo quadro do mapeamento"></canvas>
+      <p id="nota-ida" class="olho nota-fonte" hidden>O mesmo quadro do mapeamento.</p>
+    </div>
+    <div>
+      <h2>Mapeamento entrada</h2>
+      <canvas id="cena" width="960" height="540" aria-label="Mapeamento da entrada, na posição da linha do tempo"></canvas>
+    </div>
+    <div>
+      <h2>Câmera Saída</h2>
+      <video id="fonte-volta" hidden muted playsinline aria-label="Arquivo da saída, usado só para a duração"></video>
+      <canvas id="vista-volta" hidden aria-label="Câmera Saída, o mesmo quadro do mapeamento"></canvas>
+      <p id="nota-volta" class="olho nota-fonte" hidden>O mesmo quadro do mapeamento.</p>
+    </div>
+    <div>
+      <h2>Mapeamento saída</h2>
+      <canvas id="cena-volta" width="960" height="540" aria-label="Mapeamento da saída, na posição da linha do tempo"></canvas>
+    </div>
+  </section>
+  <section class="linha-unica" aria-label="Linha do tempo das quatro telas">
+    <p class="olho" id="relogio-linha">Ao vivo. O fim da barra é o instante atual das câmeras e do radar.</p>
+    <input id="linha-unica" type="range" min="0" max="1000" value="1000" step="1" aria-label="Posição do vídeo. O fim é o ao vivo. Arrastar para trás move as câmeras e o radar juntos.">
+  </section>
+  <main>
+    <section class="cena" aria-labelledby="titulo-mapa">
+      <h2 id="titulo-mapa">Mapeamento</h2>
+      <canvas id="mapa" width="960" height="640" aria-label="Mapa 3D do quadro mais parado, com ruas, faixas e faróis"></canvas>
+      <div class="legenda" aria-label="Legenda do mapa">
+        <span><i style="background:#3c4450"></i>Rua</span>
+        <span><i style="background:#e7d3b4"></i>Calçada</span>
+        <span><i style="background:#f4f1ea"></i>Faixa</span>
+        <span><i style="background:#8d8a86"></i>Poste</span>
+        <span><i style="background:#3f6b45"></i>Árvore</span>
+        <span><i style="background:#d24b4b"></i>Farol</span>
+        <span><i style="background:#7eb6ff"></i>Câmera entrada</span>
+        <span><i style="background:#f0a06a"></i>Câmera saída</span>
+        <span id="nota-via">O mapa 3D sai do quadro mais parado: ruas, faixas e faróis.</span>
+        <span>Grade de 2 m</span>
+        <span>Quadro cheio: ícone e +</span>
+        <div class="vistas" role="group" aria-label="Ângulo do mapa">
+          <button type="button" id="vista-perspectiva" aria-pressed="true">Perspectiva</button>
+          <button type="button" id="vista-cima" aria-pressed="false">De cima</button>
+        </div>
+        <button type="button" id="voltar-ao-vivo" hidden>Voltar ao vivo</button>
+      </div>
+      <div class="tabela-rola">
+        <table id="tabela-mapa">
+          <caption id="resumo-mapa">Nenhum objeto neste quadro. A posição é estimada no chão, em metros.</caption>
+          <thead>
+            <tr>
+              <th>Data e hora</th>
+              <th>Elemento</th>
+              <th>Tipo</th>
+              <th>Câmera</th>
+              <th class="num">Entrada</th>
+              <th class="num">Saída</th>
+              <th>Tempo</th>
+              <th class="num">X m</th>
+              <th class="num">Z m</th>
+              <th class="num">Confiança</th>
+              <th>Companhia</th>
+              <th class="num">Velocidade</th>
+              <th>Parada</th>
+            </tr>
+          </thead>
+          <tbody id="objetos"></tbody>
+        </table>
+      </div>
+      <div id="linha-passagens" class="passagens" hidden>
+        <p class="olho" id="passagens-legenda"></p>
+        <div id="passagens-tempos" class="passagens-tempos"></div>
+      </div>
+      <p id="aviso" role="status">Carregando o modelo…</p>
+    </section>
+  </main>
+  <section class="bloco" id="analise-video" aria-labelledby="titulo-analise">
+    <h2 id="titulo-analise">Análise do vídeo</h2>
+    <p class="olho" id="analise-legenda">A data e a hora seguem a linha do tempo. O elemento traz o identificador. Entrada e saída contam quantas vezes aquela pessoa passou.</p>
+    <div class="tabela-rola">
+      <table id="tabela-analise">
+        <caption id="resumo-analise">Nenhum elemento ainda. A posição é estimada no chão, em metros.</caption>
+        <thead>
+          <tr>
+            <th>Data e hora</th>
+            <th>Elemento</th>
+            <th>Tipo</th>
+            <th>Câmera</th>
+            <th class="num">Entrada</th>
+            <th class="num">Saída</th>
+            <th>Tempo</th>
+            <th class="num">X m</th>
+            <th class="num">Z m</th>
+            <th class="num">Confiança</th>
+            <th>Companhia</th>
+            <th class="num">Velocidade</th>
+            <th>Parada</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div id="linha-passagens-analise" class="passagens" hidden>
+      <p class="olho" id="passagens-legenda-analise"></p>
+      <div id="passagens-tempos-analise" class="passagens-tempos"></div>
+    </div>
+  </section>
+  <section class="bloco" id="recortes" aria-labelledby="titulo-recortes">
+    <h2 id="titulo-recortes">Recortes</h2>
+    <p class="olho" id="recortes-legenda">Cada pessoa deste quadro, separada do vídeo, com o rosto visível.</p>
+    <div id="faixa-recortes"></div>
+  </section>
+  <section class="bloco" aria-labelledby="titulo-videos">
+    <h2 id="titulo-videos">Vídeos gravados</h2>
+    <p class="olho">O arquivo contínuo passa nas câmeras, no tempo do vídeo. Os trechos daqui são a gravação da análise, em quadros espaçados. A faixa de fotos da hora continua mais abaixo.</p>
+    <div class="videos">
+      <div>
+        <video id="video" controls playsinline preload="metadata" aria-label="Vídeo gravado, com o rosto visível">
+          Seu navegador não mostrou o vídeo.
+        </video>
+        <p id="video-legenda">Nenhum segmento ainda. A gravação aparece aqui em trechos.</p>
+      </div>
+      <div>
+        <h2>Trechos</h2>
+        <div id="lista-videos" role="list"></div>
+      </div>
+    </div>
+  </section>
+  <section class="bloco" aria-labelledby="titulo-indicadores">
+    <h2 id="titulo-indicadores">Indicadores de hoje</h2>
+    <p class="olho" id="aviso-hipotese">A nota é uma hipótese de possível cliente. Não é uma venda.</p>
+    <div class="grade-ind">
+      <div>
+        <h2>Por horário</h2>
+        <canvas id="grafico-hora" class="grafico" width="640" height="220" aria-label="Gráfico de passagens por hora"></canvas>
+      </div>
+      <div>
+        <h2>Linha do tempo</h2>
+        <canvas id="linha-tempo" class="grafico" width="640" height="140" aria-label="Linha do tempo das passagens do dia"></canvas>
+        <p id="tempo-legenda" class="olho">Cada ponto é uma passagem. A hora é de São Paulo.</p>
+        <div class="filtro">
+          <p id="faixa-legenda" class="olho">As imagens do horário aparecem aqui, lidas no banco.</p>
+          <button type="button" id="reproduzir-hora" aria-pressed="false">Reproduzir</button>
+        </div>
+        <div id="reproducao">
+          <button type="button" id="abrir-quadro" aria-label="Ampliar o quadro do horário">
+            <img id="quadro-hora" alt="Quadro do horário selecionado">
+          </button>
+          <div class="tabela-rola">
+            <table id="tabela-hora">
+              <caption>Objetos deste quadro</caption>
+              <thead>
+                <tr>
+                  <th>Data e hora</th>
+                  <th>Elemento</th>
+                  <th>Tipo</th>
+                  <th>Câmera</th>
+                  <th class="num">Entrada</th>
+                  <th class="num">Saída</th>
+                  <th>Tempo</th>
+                  <th class="num">X m</th>
+                  <th class="num">Z m</th>
+                  <th class="num">Confiança</th>
+                  <th>Companhia</th>
+                  <th class="num">Velocidade</th>
+                  <th>Parada</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+        <div id="faixa-tempo" aria-label="Imagens do horário selecionado"></div>
+      </div>
+    </div>
+    <div class="abas" role="group" aria-label="Qual indicador mostrar">
+      <button type="button" id="ind-hora" aria-pressed="true">Por hora</button>
+      <button type="button" id="ind-direcao" aria-pressed="false">Direção</button>
+      <button type="button" id="ind-companhia" aria-pressed="false">Sozinho ou grupo</button>
+      <button type="button" id="ind-potencial" aria-pressed="false">Potencial</button>
+    </div>
+    <div id="grafico" aria-hidden="true"></div>
+    <table id="tabela-indicadores">
+      <caption>Números do dia</caption>
+      <thead><tr><th>Item</th><th>Total</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <h2 id="titulo-detalhe">Detalhe das passagens</h2>
+    <div class="filtro">
+      <p id="filtro-detalhe" class="olho">Todas as horas.</p>
+      <button type="button" id="limpar-filtro">Todas as horas</button>
+    </div>
+    <table id="tabela-detalhe">
+      <caption>Passagens deste recorte</caption>
+      <thead>
+        <tr><th>Hora</th><th>Câmera</th><th>Classe</th><th>Direção</th><th>Companhia</th><th>Hipótese</th><th>Imagem</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </section>
+  <footer class="feed registros" id="registros">
+    <h2>Passagens</h2>
+    <ul id="eventos"><li>Nenhuma passagem ainda.</li></ul>
+  </footer>
+  <dialog id="foto-dialog">
+    <img id="foto-grande" alt="Passagem, com o rosto visível">
+    <table id="tabela-transito">
+      <caption>Objetos lidos desta imagem pelo visor</caption>
+      <thead>
+        <tr>
+          <th>Data e hora</th>
+          <th>Elemento</th>
+          <th>Tipo</th>
+          <th>Câmera</th>
+          <th class="num">Entrada</th>
+          <th class="num">Saída</th>
+          <th>Tempo</th>
+          <th class="num">X m</th>
+          <th class="num">Z m</th>
+          <th class="num">Confiança</th>
+          <th>Companhia</th>
+          <th class="num">Velocidade</th>
+          <th>Parada</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <form method="dialog"><button type="submit">Fechar</button></form>
+  </dialog>
+  <script>
+    const cores = {
+      pessoa: "#3ddc97",
+      veiculo: "#7eb6ff",
+      animal: "#f5c16c",
+      objeto: "#c9a6ff"
+    };
+    const canvas = document.getElementById("cena");
+    const ctx = canvas.getContext("2d");
+    const canvasVolta = document.getElementById("cena-volta");
+    const ctxVolta = canvasVolta.getContext("2d");
+    const mapaCanvas = document.getElementById("mapa");
+    const mapaCtx = mapaCanvas.getContext("2d");
+    const listaObjetos = document.getElementById("objetos");
+    const listaAnalise = document.querySelector("#tabela-analise tbody");
+    const resumoMapa = document.getElementById("resumo-mapa");
+    const resumoAnalise = document.getElementById("resumo-analise");
+    const tabelaTransito = document.querySelector("#tabela-transito tbody");
+    const botaoRegistros = document.getElementById("ocultar-registros");
+    const latencia = document.getElementById("latencia");
+    const fps = document.getElementById("fps");
+    const gravacao = document.getElementById("gravacao");
+    const aviso = document.getElementById("aviso");
+    const pessoasTotal = document.getElementById("pessoas-total");
+    const pessoasEntrada = document.getElementById("pessoas-entrada");
+    const pessoasSaida = document.getElementById("pessoas-saida");
+    const linhaUnica = document.getElementById("linha-unica");
+    const relogioLinha = document.getElementById("relogio-linha");
+    const eventos = document.getElementById("eventos");
+    const video = document.getElementById("video");
+    const legenda = document.getElementById("video-legenda");
+    const listaVideos = document.getElementById("lista-videos");
+    const grafico = document.getElementById("grafico");
+    const tabela = document.querySelector("#tabela-indicadores tbody");
+    const tabelaDetalhe = document.querySelector("#tabela-detalhe tbody");
+    const filtroDetalhe = document.getElementById("filtro-detalhe");
+    const graficoHora = document.getElementById("grafico-hora");
+    const linhaTempo = document.getElementById("linha-tempo");
+    const tempoLegenda = document.getElementById("tempo-legenda");
+    const faixaLegenda = document.getElementById("faixa-legenda");
+    const faixaTempo = document.getElementById("faixa-tempo");
+    const quadroHora = document.getElementById("quadro-hora");
+    const tabelaHora = document.querySelector("#tabela-hora tbody");
+    const botaoReproduzir = document.getElementById("reproduzir-hora");
+    const botaoAoVivo = document.getElementById("voltar-ao-vivo");
+    const avisoHipotese = document.getElementById("aviso-hipotese");
+    const dialogo = document.getElementById("foto-dialog");
+    const fotoGrande = document.getElementById("foto-grande");
+    const abas = {
+      hora: document.getElementById("ind-hora"),
+      direcao: document.getElementById("ind-direcao"),
+      companhia: document.getElementById("ind-companhia"),
+      potencial: document.getElementById("ind-potencial")
+    };
+    let seq = 0;
+    let socket;
+    let videosChave = "";
+    let videoEscolhido = "";
+    let eventosChave = "";
+    let duracaoLinha = 15;
+    let arrastandoLinha = false;
+    let barraAte = 0;
+    let ancoraMs = null;
+    let serie = "hora";
+    let ultimoIndicador = null;
+    let filtroHora = "";
+    let filtroInicio = "";
+    let chaoVivo = {
+      formato: "calcadao",
+      comprimento_m: 18,
+      largura_m: 16,
+      mar_a: -8,
+      mar_b: -4.9,
+      passeio_a: -4.9,
+      passeio_b: -0.6,
+      rua_a: -0.35,
+      rua_b: 4.5,
+      palmeira_a: 4.75,
+      palmeira_b: 8,
+      objetos: [],
+      resumo: { ida: 0, volta: 0 },
+      via: []
+    };
+    let mapaAtual = chaoVivo;
+    let leituras = [];
+    let viaCena = [];
+    let pedidoInstante = 0;
+    let quadroFixo = null;
+    let ultimoAcumulado = [];
+    let fontesContinuas = [];
+    let quadrosFaixa = [];
+    let faixaChave = "";
+    let indiceFaixa = 0;
+    let timerFaixa = 0;
+    let vistaMapa = "perspectiva";
+    let aberto = { mapa: "", ida: "", volta: "" };
+    let placa = null;
+    let plantaPronta = null;
+    let alvosMapa = [];
+    let alvosIda = [];
+    let alvosVolta = [];
+    let quadroCamera = { ida: null, volta: null };
+    let recortesPorCamera = { ida: { nome: "ida", itens: [], total: 0 }, volta: { nome: "volta", itens: [], total: 0 } };
+    let seguindoAoVivo = true;
+    let posicaoAoVivo = 0;
+    let selecionado = "";
+
+    function nomeSeguro(nome) {
+      return typeof nome === "string" && /^[A-Za-z0-9._/-]+$/.test(nome) && !nome.includes("..");
+    }
+
+    function projetar(x, z, alt, w, h, comprimento) {
+      if (vistaMapa === "cima") {
+        const margemX = w * 0.08;
+        const margemY = h * 0.08;
+        const xMin = numero(chaoVivo.mar_a, -8);
+        const xMax = numero(chaoVivo.palmeira_b, 8);
+        const faixa = Math.max(0.001, xMax - xMin);
+        const px = margemX + ((x - xMin) / faixa) * (w - margemX * 2);
+        const py = (h - margemY) - (Math.min(comprimento, Math.max(0, z)) / Math.max(comprimento, 1)) * (h - margemY * 2);
+        return [px, py];
+      }
+      const t = Math.min(1, Math.max(0, z / Math.max(comprimento, 1)));
+      const encolhe = 1 - t * 0.5;
+      const cx = w * 0.5;
+      const cy = h * 0.9 - t * (h * 0.74);
+      return [cx + x * 36 * encolhe, cy - alt * 26 * encolhe];
+    }
+
+    const sentidoLegivel = { ida: "Entrada", volta: "Saída", parado: "Parado" };
+
+    function poligono(pontos, cor) {
+      mapaCtx.beginPath();
+      pontos.forEach((p, i) => i ? mapaCtx.lineTo(p[0], p[1]) : mapaCtx.moveTo(p[0], p[1]));
+      mapaCtx.closePath();
+      mapaCtx.fillStyle = cor;
+      mapaCtx.fill();
+    }
+
+    function numero(valor, falta) {
+      const n = Number(valor);
+      return Number.isFinite(n) ? n : falta;
+    }
+
+    function trilhaArredondada(ctx, x, y, largura, altura, raio) {
+      const r = Math.max(0, Math.min(raio, largura / 2, altura / 2));
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + largura - r, y);
+      ctx.arcTo(x + largura, y, x + largura, y + r, r);
+      ctx.lineTo(x + largura, y + altura - r);
+      ctx.arcTo(x + largura, y + altura, x + largura - r, y + altura, r);
+      ctx.lineTo(x + r, y + altura);
+      ctx.arcTo(x, y + altura, x, y + altura - r, r);
+      ctx.lineTo(x, y + r);
+      ctx.arcTo(x, y, x + r, y, r);
+      ctx.closePath();
+    }
+
+    function chaveSelecao(obj, papel) {
+      if (!obj || obj.id == null || obj.id === "") return "";
+      return (obj.papel || papel || "") + ":" + obj.id;
+    }
+
+    function chaveObj(obj) {
+      return (obj.camera || "") + ":" + obj.id + ":" + (obj.classe || "");
+    }
+
+    function chaveCaixa(caixa, papel) {
+      return papel + ":" + caixa.id + ":" + (caixa.classe || "");
+    }
+
+    function rumoDe(sentido) {
+      if (sentido === "volta") return 1;
+      if (sentido === "ida") return -1;
+      return 0;
+    }
+
+    function pixelsPorMetro(comprimento) {
+      const mx = (mapaCanvas.width * 0.84) / 16;
+      const mz = (mapaCanvas.height * 0.84) / Math.max(comprimento, 1);
+      return Math.min(mx, mz);
+    }
+
+    function centroPasseio(mapa) {
+      return (numero(mapa.passeio_a, -4.9) + numero(mapa.passeio_b, -0.6)) / 2;
+    }
+
+    function eixoEm(via, z, falta) {
+      if (!via || via.length < 2) return falta;
+      const pontos = via.map((ponto) => [numero(ponto.z, 0), numero(ponto.x, falta)]).sort((a, b) => a[0] - b[0]);
+      if (z <= pontos[0][0]) return pontos[0][1];
+      const ultimo = pontos[pontos.length - 1];
+      if (z >= ultimo[0]) return ultimo[1];
+      for (let i = 1; i < pontos.length; i += 1) {
+        if (z <= pontos[i][0]) {
+          const a = pontos[i - 1];
+          const b = pontos[i];
+          const t = (z - a[0]) / Math.max(0.001, b[0] - a[0]);
+          return a[1] + t * (b[1] - a[1]);
+        }
+      }
+      return falta;
+    }
+
+    function xNaVia(mapa, x, z) {
+      const centro = centroPasseio(mapa);
+      let desvio = eixoEm(mapa.via, z, centro) - centro;
+      if (desvio > 2.2) desvio = 2.2;
+      if (desvio < -2.2) desvio = -2.2;
+      return x + desvio;
+    }
+
+    function faixa(mapa, x0, x1, z0, z1, cor, comprimento) {
+      const w = mapaCanvas.width;
+      const h = mapaCanvas.height;
+      const passos = 10;
+      const esquerda = [];
+      const direita = [];
+      for (let i = 0; i <= passos; i += 1) {
+        const z = z0 + (z1 - z0) * (i / passos);
+        esquerda.push(projetar(xNaVia(mapa, x0, z), z, 0, w, h, comprimento));
+        direita.push(projetar(xNaVia(mapa, x1, z), z, 0, w, h, comprimento));
+      }
+      mapaCtx.beginPath();
+      esquerda.forEach((ponto, i) => (i ? mapaCtx.lineTo(ponto[0], ponto[1]) : mapaCtx.moveTo(ponto[0], ponto[1])));
+      for (let i = direita.length - 1; i >= 0; i -= 1) mapaCtx.lineTo(direita[i][0], direita[i][1]);
+      mapaCtx.closePath();
+      mapaCtx.fillStyle = cor;
+      mapaCtx.fill();
+    }
+
+    function linhaNaVia(mapa, x, z0, z1, comprimento) {
+      const w = mapaCanvas.width;
+      const h = mapaCanvas.height;
+      const passos = 10;
+      mapaCtx.beginPath();
+      for (let i = 0; i <= passos; i += 1) {
+        const z = z0 + (z1 - z0) * (i / passos);
+        const ponto = projetar(xNaVia(mapa, x, z), z, 0, w, h, comprimento);
+        if (i) mapaCtx.lineTo(ponto[0], ponto[1]);
+        else mapaCtx.moveTo(ponto[0], ponto[1]);
+      }
+      mapaCtx.stroke();
+    }
+
+    function modeloPronto() {
+      return !!(placa && placa.imagem && placa.imagem.complete && placa.imagem.naturalWidth);
+    }
+
+    function nomeDaPonta(perto) {
+      if (!placa) return perto ? "Entrada" : "Saída";
+      if (placa.papel === "volta") return perto ? "Saída" : "Entrada";
+      return perto ? "Entrada" : "Saída";
+    }
+
+    function chaoNaPlaca(obj) {
+      if (!modeloPronto()) return null;
+      let u = Number(obj.u);
+      let v = Number(obj.v);
+      if (!Number.isFinite(u) || !Number.isFinite(v) || u < 0 || v < 0) return null;
+      const horizonte = placa.horizonte;
+      if (obj.papel && obj.papel !== placa.papel) {
+        const gOutro = (v - horizonte) / Math.max(0.08, 1 - horizonte);
+        const gPlaca = 1 - Math.min(1, Math.max(0, gOutro));
+        v = horizonte + gPlaca * (1 - horizonte);
+        u = 0.5 + (0.5 - u) * Math.max(0.05, gPlaca);
+      }
+      return { u: u, v: v };
+    }
+
+    function faixaDoChao() {
+      const horizonte = placa ? placa.horizonte : 0.42;
+      return {
+        longe: Math.min(0.68, Math.max(horizonte + 0.1, 0.52)),
+        perto: 0.985,
+        spanLonge: 0.58
+      };
+    }
+
+    function cruzamentoPronto() {
+      return !!(placa && placa.chao && placa.chao.ruas && placa.chao.ruas.length);
+    }
+
+    function pontoNaCena(obj) {
+      if (cruzamentoPronto()) return null;
+      const chao = chaoNaPlaca(obj);
+      if (!chao) return null;
+      const w = mapaCanvas.width;
+      const h = mapaCanvas.height;
+      if (vistaMapa !== "cima") return [chao.u * w, chao.v * h];
+      const faixa = faixaDoChao();
+      const g = Math.max(0, Math.min(1, (chao.v - faixa.longe) / (faixa.perto - faixa.longe)));
+      const span = faixa.spanLonge + (1 - faixa.spanLonge) * g;
+      const lateral = Math.max(-1, Math.min(1, (chao.u - 0.5) / (0.5 * span)));
+      return [w / 2 + lateral * (w / 2), g * (h - 1)];
+    }
+
+    function peNoMapa(obj, comprimento) {
+      if (cruzamentoPronto() && placa.chao.vista === "planta") {
+        const u = Number(obj.u);
+        const v = Number(obj.v);
+        if (Number.isFinite(u) && Number.isFinite(v) && u >= 0 && v >= 0) {
+          const x = (u - 0.5) * numero(mapaAtual.largura_m, 16);
+          const z = (1 - v) * comprimento;
+          return projetar(x, z, 0, mapaCanvas.width, mapaCanvas.height, comprimento);
+        }
+      }
+      const naCena = pontoNaCena(obj);
+      if (naCena) return naCena;
+      return projetar(xNaVia(mapaAtual, obj.x, obj.z), obj.z, 0, mapaCanvas.width, mapaCanvas.height, comprimento);
+    }
+
+    function garantirPlanta() {
+      if (plantaPronta || !modeloPronto()) return;
+      const img = placa.imagem;
+      const fora = document.createElement("canvas");
+      fora.width = img.naturalWidth;
+      fora.height = img.naturalHeight;
+      const c = fora.getContext("2d");
+      const faixa = faixaDoChao();
+      const h = fora.height;
+      const w = fora.width;
+      for (let y = 0; y < h; y += 1) {
+        const g = y / Math.max(1, h - 1);
+        const srcY = Math.min(img.naturalHeight - 1, (faixa.longe + g * (faixa.perto - faixa.longe)) * img.naturalHeight);
+        const span = Math.max(2, img.naturalWidth * (faixa.spanLonge + (1 - faixa.spanLonge) * g));
+        const srcX = (img.naturalWidth - span) / 2;
+        c.drawImage(img, srcX, srcY, span, 1, 0, y, w, 1);
+      }
+      plantaPronta = fora;
+    }
+
+    function marcarExtremos() {
+      const w = mapaCanvas.width;
+      const h = mapaCanvas.height;
+      const horizonte = placa.horizonte;
+      const perto = vistaMapa === "cima"
+        ? [w * 0.5, h * 0.93]
+        : [w * 0.14, h * 0.9];
+      const longe = vistaMapa === "cima"
+        ? [w * 0.5, h * 0.07]
+        : [w * 0.5, horizonte * h];
+      escreverPonta(perto[0], perto[1], "#7eb6ff", nomeDaPonta(true));
+      escreverPonta(longe[0], longe[1], "#f0a06a", nomeDaPonta(false));
+    }
+
+    function escreverPonta(x, y, cor, texto) {
+      mapaCtx.save();
+      mapaCtx.font = "600 14px ui-sans-serif, system-ui, sans-serif";
+      mapaCtx.textAlign = "left";
+      mapaCtx.textBaseline = "middle";
+      const largura = mapaCtx.measureText(texto).width + 22;
+      mapaCtx.fillStyle = "rgba(18, 17, 15, 0.72)";
+      trilhaArredondada(mapaCtx, x - 8, y - 12, largura, 24, 12);
+      mapaCtx.fill();
+      mapaCtx.fillStyle = cor;
+      mapaCtx.beginPath();
+      mapaCtx.arc(x + 4, y, 4, 0, Math.PI * 2);
+      mapaCtx.fill();
+      mapaCtx.fillStyle = "#f4f1ea";
+      mapaCtx.fillText(texto, x + 14, y + 0.5);
+      mapaCtx.restore();
+    }
+
+    function desenharChaoDaCena(mapa) {
+      const img = placa.imagem;
+      if (mapaCanvas.width !== img.naturalWidth || mapaCanvas.height !== img.naturalHeight) {
+        mapaCanvas.width = img.naturalWidth;
+        mapaCanvas.height = img.naturalHeight;
+      }
+      mapaAtual = mapa;
+      if (vistaMapa === "cima") {
+        garantirPlanta();
+        mapaCtx.drawImage(plantaPronta, 0, 0, mapaCanvas.width, mapaCanvas.height);
+      } else {
+        mapaCtx.drawImage(img, 0, 0, mapaCanvas.width, mapaCanvas.height);
+      }
+      marcarExtremos();
+    }
+
+    function desenharCruzamento(mapa) {
+      if (mapaCanvas.width !== 960 || mapaCanvas.height !== 640) {
+        mapaCanvas.width = 960;
+        mapaCanvas.height = 640;
+      }
+      const w = mapaCanvas.width;
+      const h = mapaCanvas.height;
+      const comprimento = numero(mapa.comprimento_m, 18);
+      const desenho = Object.assign({}, mapa, { via: [] });
+      mapaAtual = desenho;
+      const chao = placa.chao;
+      const noChao = (x, z, alt) => {
+        const ponto = placa.papel === "volta" ? [-x, comprimento - z] : [x, z];
+        return projetar(ponto[0], ponto[1], alt || 0, w, h, comprimento);
+      };
+      const poligonoMundo = (pontos, cor) => {
+        if (!pontos || pontos.length < 3) return;
+        poligono(pontos.map((ponto) => noChao(ponto[0], ponto[1], 0)), cor);
+      };
+      if (vistaMapa === "cima") {
+        mapaCtx.fillStyle = "#cbbfa8";
+        mapaCtx.fillRect(0, 0, w, h);
+      } else {
+        const ceu = mapaCtx.createLinearGradient(0, 0, 0, h);
+        ceu.addColorStop(0, "#8eb7d2");
+        ceu.addColorStop(0.38, "#d7e4ee");
+        ceu.addColorStop(0.52, "#c9b89a");
+        ceu.addColorStop(1, "#b7a78a");
+        mapaCtx.fillStyle = ceu;
+        mapaCtx.fillRect(0, 0, w, h);
+      }
+      poligonoMundo([[-8, 0.4], [8, 0.4], [8, comprimento - 0.4], [-8, comprimento - 0.4]], "#d2c3ab");
+      (chao.aguas || []).forEach((item) => poligonoMundo(item.pontos, "#1c5c86"));
+      (chao.verdes || []).forEach((item) => poligonoMundo(item.pontos, "#2c4634"));
+      (chao.calcadas || []).forEach((item) => poligonoMundo(item.pontos, "#e7d3b4"));
+      mapaCtx.strokeStyle = "rgba(80, 62, 40, 0.18)";
+      mapaCtx.lineWidth = 1;
+      mapaCtx.beginPath();
+      for (let z = 2; z < comprimento; z += 2) {
+        const a = noChao(-8, z, 0);
+        const b = noChao(8, z, 0);
+        mapaCtx.moveTo(a[0], a[1]);
+        mapaCtx.lineTo(b[0], b[1]);
+      }
+      for (let x = -6; x <= 6; x += 2) {
+        const a = noChao(x, 0.6, 0);
+        const b = noChao(x, comprimento - 0.6, 0);
+        mapaCtx.moveTo(a[0], a[1]);
+        mapaCtx.lineTo(b[0], b[1]);
+      }
+      mapaCtx.stroke();
+      (chao.ruas || []).forEach((item) => poligonoMundo(item.pontos, "#3c4450"));
+      mapaCtx.strokeStyle = "#f4f1ea";
+      mapaCtx.lineWidth = 2;
+      mapaCtx.beginPath();
+      (chao.eixos || []).forEach((eixo) => {
+        if (eixo.sentido === "x") {
+          const z = numero(eixo.z, 9);
+          for (let x = numero(eixo.x0, -7); x < numero(eixo.x1, 7) - 0.2; x += 1.5) {
+            const a = noChao(x, z, 0);
+            const b = noChao(Math.min(numero(eixo.x1, 7), x + 0.7), z, 0);
+            mapaCtx.moveTo(a[0], a[1]);
+            mapaCtx.lineTo(b[0], b[1]);
+          }
+          return;
+        }
+        const x = numero(eixo.x, 0);
+        for (let z = numero(eixo.z0, 1.2); z < numero(eixo.z1, 16) - 0.2; z += 1.5) {
+          const a = noChao(x, z, 0);
+          const b = noChao(x, Math.min(numero(eixo.z1, 16), z + 0.7), 0);
+          mapaCtx.moveTo(a[0], a[1]);
+          mapaCtx.lineTo(b[0], b[1]);
+        }
+      });
+      mapaCtx.stroke();
+      (chao.travessias || []).forEach((faixa) => {
+        const x0 = numero(faixa.x0, -1);
+        const x1 = numero(faixa.x1, 1);
+        const z0 = numero(faixa.z0, 8);
+        const z1 = numero(faixa.z1, 10);
+        for (let i = 0; i < 6; i += 1) {
+          const t0 = i / 6;
+          const t1 = (i + 0.55) / 6;
+          const pontos = faixa.barras === "x"
+            ? [[x0 + (x1 - x0) * t0, z0], [x0 + (x1 - x0) * t1, z0], [x0 + (x1 - x0) * t1, z1], [x0 + (x1 - x0) * t0, z1]]
+            : [[x0, z0 + (z1 - z0) * t0], [x1, z0 + (z1 - z0) * t0], [x1, z0 + (z1 - z0) * t1], [x0, z0 + (z1 - z0) * t1]];
+          poligono(pontos.map((ponto) => noChao(ponto[0], ponto[1], 0)), "#f4f1ea");
+        }
+      });
+      (chao.bancos || []).forEach((banco) => {
+        const x = numero(banco.x, 0);
+        const z = numero(banco.z, 0);
+        const aoLongo = banco.lado === "z";
+        const dx = aoLongo ? 0.16 : 0.5;
+        const dz = aoLongo ? 0.5 : 0.16;
+        poligono([
+          noChao(x - dx, z - dz, 0.42), noChao(x + dx, z - dz, 0.42),
+          noChao(x + dx, z + dz, 0.42), noChao(x - dx, z + dz, 0.42)
+        ], "#8a6244");
+      });
+      (chao.marcas || []).forEach((marca) => {
+        const base = noChao(numero(marca.x, 0), numero(marca.z, 0), vistaMapa === "cima" ? 0 : 0.8);
+        mapaCtx.fillStyle = marca.classe === "hidrante" ? "#c4473a" : marca.classe === "vaso_planta" ? "#3f6b45" : "#d7c27a";
+        mapaCtx.fillRect(base[0] - 4, base[1] - 4, 8, 8);
+      });
+      (chao.postes || []).forEach((poste) => {
+        const x = numero(poste.x, 0);
+        const z = numero(poste.z, 0);
+        if (vistaMapa === "cima") {
+          const base = noChao(x, z, 0);
+          mapaCtx.fillStyle = "#d9d4cc";
+          mapaCtx.beginPath();
+          mapaCtx.arc(base[0], base[1], 3.4, 0, Math.PI * 2);
+          mapaCtx.fill();
+          mapaCtx.strokeStyle = "#2a2622";
+          mapaCtx.lineWidth = 1;
+          mapaCtx.stroke();
+          return;
+        }
+        const base = noChao(x, z, 0);
+        const topo = noChao(x, z, 2.5);
+        mapaCtx.strokeStyle = "#8d8a86";
+        mapaCtx.lineWidth = 2;
+        mapaCtx.beginPath();
+        mapaCtx.moveTo(base[0], base[1]);
+        mapaCtx.lineTo(topo[0], topo[1]);
+        mapaCtx.stroke();
+        mapaCtx.fillStyle = "#d9d4cc";
+        mapaCtx.beginPath();
+        mapaCtx.arc(topo[0], topo[1], 2.6, 0, Math.PI * 2);
+        mapaCtx.fill();
+      });
+      (chao.arvores || []).forEach((arvore) => {
+        const x = numero(arvore.x, 0);
+        const z = numero(arvore.z, 0);
+        if (vistaMapa === "cima") {
+          const base = noChao(x, z, 0);
+          mapaCtx.fillStyle = "#3f6b45";
+          mapaCtx.beginPath();
+          mapaCtx.arc(base[0], base[1], 8, 0, Math.PI * 2);
+          mapaCtx.fill();
+          mapaCtx.fillStyle = "#6b4a2a";
+          mapaCtx.beginPath();
+          mapaCtx.arc(base[0], base[1], 2, 0, Math.PI * 2);
+          mapaCtx.fill();
+          return;
+        }
+        const base = noChao(x, z, 0);
+        const copa = noChao(x, z, 3.1);
+        mapaCtx.strokeStyle = "#6b4a2a";
+        mapaCtx.lineWidth = 2;
+        mapaCtx.beginPath();
+        mapaCtx.moveTo(base[0], base[1]);
+        mapaCtx.lineTo(copa[0], copa[1]);
+        mapaCtx.stroke();
+        mapaCtx.fillStyle = "#3f6b45";
+        mapaCtx.beginPath();
+        mapaCtx.arc(copa[0], copa[1], 8, 0, Math.PI * 2);
+        mapaCtx.fill();
+      });
+      (chao.farois || []).forEach((farol) => {
+        const x = numero(farol.x, 0);
+        const z = numero(farol.z, 8);
+        if (vistaMapa === "cima") {
+          const base = noChao(x, z, 0);
+          mapaCtx.fillStyle = "#161411";
+          mapaCtx.beginPath();
+          mapaCtx.arc(base[0], base[1], 5, 0, Math.PI * 2);
+          mapaCtx.fill();
+          mapaCtx.fillStyle = "#3dba6a";
+          mapaCtx.beginPath();
+          mapaCtx.arc(base[0], base[1], 2.2, 0, Math.PI * 2);
+          mapaCtx.fill();
+          return;
+        }
+        const base = noChao(x, z, 0);
+        const topo = noChao(x, z, 4.4);
+        mapaCtx.strokeStyle = "#2a2622";
+        mapaCtx.lineWidth = 3;
+        mapaCtx.beginPath();
+        mapaCtx.moveTo(base[0], base[1]);
+        mapaCtx.lineTo(topo[0], topo[1]);
+        mapaCtx.stroke();
+        const caixa = noChao(x, z, 4.2);
+        mapaCtx.fillStyle = "#161411";
+        mapaCtx.fillRect(caixa[0] - 5, caixa[1] - 16, 10, 22);
+        ["#d24b4b", "#e0b15a", "#3dba6a"].forEach((cor, i) => {
+          const lampada = noChao(x, z, 4.35 - i * 0.28);
+          mapaCtx.fillStyle = i === 2 ? cor : "#3a332c";
+          mapaCtx.beginPath();
+          mapaCtx.arc(lampada[0], lampada[1], 2.4, 0, Math.PI * 2);
+          mapaCtx.fill();
+        });
+      });
+      if (chao.vista !== "planta") {
+        marcarCamera(desenho, numero(mapa.passeio_a, -4.9) + 0.8, 1.2, "#7eb6ff", 1, comprimento);
+        marcarCamera(desenho, numero(mapa.passeio_b, -0.6) - 0.4, comprimento - 1.2, "#f0a06a", -1, comprimento);
+      }
+    }
+
+    function desenharChao(mapa) {
+      if (cruzamentoPronto()) {
+        desenharCruzamento(mapa);
+        return;
+      }
+      const w = mapaCanvas.width;
+      const h = mapaCanvas.height;
+      const comprimento = numero(mapa.comprimento_m, 18);
+      const desenho = Object.assign({}, mapa, { via: [] });
+      mapaAtual = desenho;
+      mapaCtx.fillStyle = "#17202b";
+      mapaCtx.fillRect(0, 0, w, h);
+      const canto = (x, z) => projetar(xNaVia(desenho, x, z), z, 0, w, h, comprimento);
+      const marA = numero(mapa.mar_a, -8);
+      const marB = numero(mapa.mar_b, -4.9);
+      const passeioA = numero(mapa.passeio_a, -4.9);
+      const passeioB = numero(mapa.passeio_b, -0.6);
+      const ruaA = numero(mapa.rua_a, -0.35);
+      const ruaB = numero(mapa.rua_b, 4.5);
+      const palmeiraA = numero(mapa.palmeira_a, 4.75);
+      const palmeiraB = numero(mapa.palmeira_b, 8);
+      faixa(desenho, marA, marB, 0.15, comprimento, "#1c5c86", comprimento);
+      faixa(desenho, passeioA, passeioB, 0.15, comprimento, "#d7c7ae", comprimento);
+      faixa(desenho, ruaA, ruaB, 0.15, comprimento, "#3c4450", comprimento);
+      faixa(desenho, palmeiraA, palmeiraB, 0.15, comprimento, "#2c4634", comprimento);
+      mapaCtx.strokeStyle = "#c5bfb4";
+      mapaCtx.lineWidth = 2;
+      linhaNaVia(desenho, ruaA, 0.15, comprimento, comprimento);
+      linhaNaVia(desenho, ruaB, 0.15, comprimento, comprimento);
+      const meio = (ruaA + ruaB) / 2;
+      mapaCtx.strokeStyle = "#f4f1ea";
+      mapaCtx.lineWidth = 2;
+      for (let z = 1.1; z < comprimento - 0.6; z += 1.5) {
+        const a = canto(meio, z);
+        const b = canto(meio, Math.min(comprimento, z + 0.7));
+        mapaCtx.beginPath();
+        mapaCtx.moveTo(a[0], a[1]);
+        mapaCtx.lineTo(b[0], b[1]);
+        mapaCtx.stroke();
+      }
+      const faixaX = passeioA + 0.45;
+      for (let z = 1.2; z < comprimento - 0.8; z += 1.35) {
+        poligono([
+          canto(faixaX, z), canto(faixaX + 0.22, z),
+          canto(faixaX + 0.22, z + 0.7), canto(faixaX, z + 0.7)
+        ], "#f4f1ea");
+      }
+      const troncoX = (palmeiraA + palmeiraB) / 2;
+      for (let z = 1.6; z < comprimento; z += 2.4) {
+        const tronco = projetar(xNaVia(desenho, troncoX, z), z, 0, w, h, comprimento);
+        if (vistaMapa === "cima") {
+          mapaCtx.fillStyle = "#3f6b45";
+          mapaCtx.beginPath();
+          mapaCtx.arc(tronco[0], tronco[1], 11, 0, Math.PI * 2);
+          mapaCtx.fill();
+          mapaCtx.fillStyle = "#6b4a2a";
+          mapaCtx.beginPath();
+          mapaCtx.arc(tronco[0], tronco[1], 2.4, 0, Math.PI * 2);
+          mapaCtx.fill();
+          continue;
+        }
+        const copa = projetar(xNaVia(desenho, troncoX, z), z, 3.4, w, h, comprimento);
+        mapaCtx.strokeStyle = "#6b4a2a";
+        mapaCtx.lineWidth = 2;
+        mapaCtx.beginPath();
+        mapaCtx.moveTo(tronco[0], tronco[1]);
+        mapaCtx.lineTo(copa[0], copa[1]);
+        mapaCtx.stroke();
+        mapaCtx.fillStyle = "#3f6b45";
+        mapaCtx.beginPath();
+        mapaCtx.arc(copa[0], copa[1], 7, 0, Math.PI * 2);
+        mapaCtx.fill();
+      }
+      mapaCtx.strokeStyle = "rgba(80, 62, 40, 0.28)";
+      mapaCtx.lineWidth = 1;
+      for (let z = 0; z <= comprimento; z += 2) {
+        const a = canto(passeioA, z);
+        const b = canto(passeioB, z);
+        mapaCtx.beginPath();
+        mapaCtx.moveTo(a[0], a[1]);
+        mapaCtx.lineTo(b[0], b[1]);
+        mapaCtx.stroke();
+      }
+      for (let x = Math.ceil(passeioA / 2) * 2; x <= passeioB; x += 2) {
+        linhaNaVia(desenho, x, 0.15, comprimento, comprimento);
+      }
+      const recuo = 1.2;
+      marcarCamera(desenho, passeioA + 0.8, recuo, "#7eb6ff", 1, comprimento);
+      marcarCamera(desenho, passeioB - 0.4, comprimento - recuo, "#f0a06a", -1, comprimento);
+    }
+
+    function marcarCamera(mapa, x, z, cor, sentido, comprimento) {
+      const w = mapaCanvas.width;
+      const h = mapaCanvas.height;
+      const noChao = (xx, zz, alt) => projetar(xNaVia(mapa, xx, zz), zz, alt, w, h, comprimento);
+      const base = noChao(x, z, 0);
+      const ponta = noChao(x, z + sentido * 4.2, vistaMapa === "cima" ? 0 : 0.4);
+      const esquerda = noChao(x - 1.35, z + sentido * 0.4, vistaMapa === "cima" ? 0 : 0.18);
+      const direita = noChao(x + 1.35, z + sentido * 0.4, vistaMapa === "cima" ? 0 : 0.18);
+      mapaCtx.fillStyle = cor;
+      mapaCtx.globalAlpha = 0.28;
+      mapaCtx.beginPath();
+      mapaCtx.moveTo(ponta[0], ponta[1]);
+      mapaCtx.lineTo(esquerda[0], esquerda[1]);
+      mapaCtx.lineTo(direita[0], direita[1]);
+      mapaCtx.closePath();
+      mapaCtx.fill();
+      mapaCtx.globalAlpha = 1;
+      mapaCtx.strokeStyle = "#1a140e";
+      mapaCtx.lineWidth = 1;
+      if (vistaMapa === "cima") {
+        mapaCtx.fillStyle = "#c8bba8";
+        mapaCtx.beginPath();
+        mapaCtx.arc(base[0], base[1], 4.5, 0, Math.PI * 2);
+        mapaCtx.fill();
+        mapaCtx.stroke();
+        const corpo = noChao(x, z + sentido * 0.85, 0);
+        const dx = corpo[0] - base[0];
+        const dy = corpo[1] - base[1];
+        const dist = Math.max(1, Math.hypot(dx, dy));
+        const ux = dx / dist;
+        const uy = dy / dist;
+        mapaCtx.save();
+        mapaCtx.translate(corpo[0], corpo[1]);
+        mapaCtx.rotate(Math.atan2(uy, ux));
+        mapaCtx.fillStyle = "#161411";
+        mapaCtx.beginPath();
+        mapaCtx.rect(-7, -5, 14, 10);
+        mapaCtx.fill();
+        mapaCtx.strokeStyle = cor;
+        mapaCtx.lineWidth = 1.5;
+        mapaCtx.stroke();
+        mapaCtx.fillStyle = cor;
+        mapaCtx.beginPath();
+        mapaCtx.arc(8, 0, 3.4, 0, Math.PI * 2);
+        mapaCtx.fill();
+        mapaCtx.restore();
+        return;
+      }
+      const topo = noChao(x, z, 2.55);
+      const apoio = noChao(x, z, 2.15);
+      mapaCtx.fillStyle = "#3a342c";
+      mapaCtx.beginPath();
+      mapaCtx.ellipse(base[0], base[1], 10, 3.6, 0, 0, Math.PI * 2);
+      mapaCtx.fill();
+      mapaCtx.fillStyle = "#c8bba8";
+      mapaCtx.beginPath();
+      mapaCtx.moveTo(base[0] - 4.5, base[1]);
+      mapaCtx.lineTo(base[0] + 4.5, base[1]);
+      mapaCtx.lineTo(topo[0] + 2, topo[1]);
+      mapaCtx.lineTo(topo[0] - 2, topo[1]);
+      mapaCtx.closePath();
+      mapaCtx.fill();
+      mapaCtx.stroke();
+      mapaCtx.fillStyle = "#161411";
+      mapaCtx.beginPath();
+      mapaCtx.rect(apoio[0] - 9, apoio[1] - 6, 18, 12);
+      mapaCtx.fill();
+      mapaCtx.strokeStyle = cor;
+      mapaCtx.lineWidth = 1.5;
+      mapaCtx.stroke();
+      const lente = noChao(x, z + sentido * 0.42, 2.15);
+      mapaCtx.fillStyle = cor;
+      mapaCtx.beginPath();
+      mapaCtx.arc(lente[0], lente[1], 4, 0, Math.PI * 2);
+      mapaCtx.fill();
+      mapaCtx.fillStyle = "#f4f1ea";
+      mapaCtx.beginPath();
+      mapaCtx.arc(lente[0] - 1, lente[1] - 1, 1.3, 0, Math.PI * 2);
+      mapaCtx.fill();
+    }
+
+    function desenharIcone(ctx, x, y, categoria, classe, cor, tamanho) {
+      const s = tamanho / 18;
+      const nome = classe || categoria || "objeto";
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      ctx.strokeStyle = "#1a140e";
+      ctx.lineWidth = Math.max(1.2, 1.3 * s);
+      ctx.fillStyle = cor;
+      if (categoria === "pessoa" || nome === "pessoa") {
+        ctx.beginPath();
+        ctx.arc(0, -6.2 * s, 3.1 * s, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-4.2 * s, -2.2 * s);
+        ctx.lineTo(-5.4 * s, 2.4 * s);
+        ctx.lineTo(5.4 * s, 2.4 * s);
+        ctx.lineTo(4.2 * s, -2.2 * s);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-2.2 * s, 2.4 * s);
+        ctx.lineTo(-3.2 * s, 7.4 * s);
+        ctx.moveTo(2.2 * s, 2.4 * s);
+        ctx.lineTo(3.2 * s, 7.4 * s);
+        ctx.moveTo(-4.2 * s, -0.4 * s);
+        ctx.lineTo(-7.2 * s, 1.6 * s);
+        ctx.moveTo(4.2 * s, -0.4 * s);
+        ctx.lineTo(7.2 * s, 1.6 * s);
+        ctx.stroke();
+      } else if (nome === "passaro") {
+        ctx.beginPath();
+        ctx.ellipse(0, 1 * s, 2.6 * s, 3.4 * s, 0, 0, Math.PI * 2);
+        ctx.moveTo(-7 * s, 1 * s);
+        ctx.quadraticCurveTo(0, -5 * s, 7 * s, 1 * s);
+        ctx.fill();
+        ctx.stroke();
+      } else if (categoria === "animal") {
+        ctx.beginPath();
+        ctx.ellipse(-1 * s, 1.4 * s, 5.4 * s, 3 * s, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(4.8 * s, -1.6 * s, 2.3 * s, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        for (const px of [-4.2, -1.4, 1.2, 3.6]) {
+          ctx.moveTo(px * s, 3.2 * s);
+          ctx.lineTo(px * s, 6.6 * s);
+        }
+        ctx.stroke();
+      } else if (nome === "bicicleta" || nome === "moto") {
+        ctx.strokeStyle = cor;
+        ctx.lineWidth = Math.max(1.6, 1.8 * s);
+        ctx.beginPath();
+        ctx.arc(-4.2 * s, 3 * s, 3 * s, 0, Math.PI * 2);
+        ctx.arc(4.2 * s, 3 * s, 3 * s, 0, Math.PI * 2);
+        ctx.moveTo(-4.2 * s, 3 * s);
+        ctx.lineTo(0, -2.2 * s);
+        ctx.lineTo(4.2 * s, 3 * s);
+        ctx.lineTo(-1.2 * s, 3 * s);
+        ctx.stroke();
+        if (nome === "moto") {
+          ctx.fillStyle = cor;
+          ctx.beginPath();
+          ctx.arc(0.4 * s, -3.6 * s, 1.8 * s, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (nome === "barco") {
+        ctx.beginPath();
+        ctx.moveTo(0, -6 * s);
+        ctx.lineTo(4.2 * s, 4 * s);
+        ctx.lineTo(-4.2 * s, 4 * s);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else if (nome === "onibus" || nome === "caminhao" || nome === "trem") {
+        trilhaArredondada(ctx, -3.4 * s, -7 * s, 6.8 * s, 14 * s, 2 * s);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#f4f1ea";
+        for (let i = 0; i < 3; i += 1) {
+          ctx.fillRect(-2 * s, -5.2 * s + i * 3.6 * s, 4 * s, 2 * s);
+        }
+      } else if (categoria === "veiculo" || nome === "carro") {
+        trilhaArredondada(ctx, -4.2 * s, -6.2 * s, 8.4 * s, 12.4 * s, 2 * s);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#f4f1ea";
+        ctx.fillRect(-2.6 * s, -3.2 * s, 5.2 * s, 3.4 * s);
+        ctx.fillStyle = "#1a140e";
+        ctx.beginPath();
+        ctx.arc(-3.2 * s, 4.6 * s, 1.5 * s, 0, Math.PI * 2);
+        ctx.arc(3.2 * s, 4.6 * s, 1.5 * s, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (nome === "banco") {
+        ctx.fillRect(-6 * s, -1 * s, 12 * s, 2.2 * s);
+        ctx.beginPath();
+        ctx.rect(-6 * s, -1 * s, 12 * s, 2.2 * s);
+        ctx.stroke();
+        ctx.fillRect(-6 * s, -4.2 * s, 12 * s, 1.6 * s);
+        ctx.beginPath();
+        ctx.moveTo(-5 * s, 1.2 * s);
+        ctx.lineTo(-5 * s, 5 * s);
+        ctx.moveTo(5 * s, 1.2 * s);
+        ctx.lineTo(5 * s, 5 * s);
+        ctx.stroke();
+      } else if (nome === "semaforo") {
+        ctx.fillRect(-1 * s, -1 * s, 2 * s, 8 * s);
+        ctx.beginPath();
+        ctx.rect(-2.4 * s, -7.4 * s, 4.8 * s, 6.4 * s);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#f4f1ea";
+        ctx.beginPath();
+        ctx.arc(0, -5.6 * s, 1 * s, 0, Math.PI * 2);
+        ctx.arc(0, -3.4 * s, 1 * s, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(0, -6 * s);
+        ctx.lineTo(5 * s, 0);
+        ctx.lineTo(0, 6 * s);
+        ctx.lineTo(-5 * s, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function anelEscolhido(ctx, x, y, raio) {
+      ctx.save();
+      ctx.strokeStyle = "#3ddc97";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(x, y, raio, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function desenharPessoaCheia(ctx, x, y, alturaPx, cor, rumo) {
+      const h = Math.max(26, alturaPx);
+      const s = h / 46;
+      const passo = rumo * 4 * s;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
+      ctx.beginPath();
+      ctx.ellipse(1, 2, 7 * s, 3 * s, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#1a140e";
+      ctx.lineWidth = Math.max(1.6, 2.3 * s);
+      ctx.beginPath();
+      ctx.moveTo(-2.2 * s, -h * 0.46);
+      ctx.lineTo(-3.6 * s + passo, 0);
+      ctx.moveTo(2.2 * s, -h * 0.46);
+      ctx.lineTo(3.6 * s - passo, 0);
+      ctx.stroke();
+      ctx.fillStyle = cor;
+      ctx.lineWidth = Math.max(1, 1.2 * s);
+      ctx.beginPath();
+      ctx.moveTo(-5.6 * s, -h * 0.78);
+      ctx.lineTo(5.6 * s, -h * 0.78);
+      ctx.lineTo(4 * s, -h * 0.44);
+      ctx.lineTo(-4 * s, -h * 0.44);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-5.6 * s, -h * 0.74);
+      ctx.lineTo(-8.6 * s, -h * 0.5 + passo * 0.35);
+      ctx.moveTo(5.6 * s, -h * 0.74);
+      ctx.lineTo(8.6 * s, -h * 0.5 - passo * 0.35);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, -h * 0.9, 4.8 * s, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      if (rumo) {
+        const dy = rumo * 9 * s;
+        ctx.beginPath();
+        ctx.moveTo(0, dy * 0.35);
+        ctx.lineTo(-3.2 * s, dy * 0.35 - rumo * 4 * s);
+        ctx.moveTo(0, dy * 0.35);
+        ctx.lineTo(3.2 * s, dy * 0.35 - rumo * 4 * s);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function desenharAnimalCheio(ctx, x, y, alturaPx, cor, rumo, classe) {
+      const s = Math.max(0.7, alturaPx / 22);
+      const frente = rumo || -1;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      ctx.strokeStyle = "#1a140e";
+      ctx.lineWidth = Math.max(1.2, 1.5 * s);
+      ctx.fillStyle = "rgba(0, 0, 0, 0.25)";
+      ctx.beginPath();
+      ctx.ellipse(1, 2, 8 * s, 2.5 * s, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = cor;
+      if (classe === "passaro") {
+        ctx.beginPath();
+        ctx.moveTo(-2 * s, -5 * s);
+        ctx.lineTo(-12 * s, -10 * s);
+        ctx.lineTo(-2 * s, -2 * s);
+        ctx.closePath();
+        ctx.moveTo(2 * s, -5 * s);
+        ctx.lineTo(12 * s, -10 * s);
+        ctx.lineTo(2 * s, -2 * s);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(0, -5 * s, 3.2 * s, 2.4 * s, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(frente * 2.2 * s, -5 * s);
+        ctx.lineTo(frente * 6.5 * s, -4.2 * s);
+        ctx.lineTo(frente * 2.2 * s, -3.4 * s);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+        return;
+      }
+      const corpoY = -5.2 * s;
+      const pescoco = classe === "girafa" ? 8 * s : (classe === "cavalo" || classe === "elefante") ? 4 * s : 1.5 * s;
+      ctx.beginPath();
+      ctx.ellipse(0, corpoY, 8 * s, 3.8 * s, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      for (const px of [-5.2, -1.6, 1.8, 5.2]) {
+        ctx.moveTo(px * s, corpoY + 1.6 * s);
+        ctx.lineTo(px * s, 0);
+      }
+      ctx.stroke();
+      const hy = corpoY + frente * (5.5 * s) - pescoco;
+      ctx.beginPath();
+      ctx.moveTo(0, corpoY - 1 * s);
+      ctx.lineTo(0, hy);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(0, hy, 2.8 * s, 2.3 * s, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-1.2 * s, hy - 1.8 * s);
+      ctx.lineTo(0, hy - 4.4 * s);
+      ctx.lineTo(1.5 * s, hy - 1.4 * s);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(0, corpoY);
+      ctx.quadraticCurveTo(-frente * 4 * s, corpoY - 3 * s, -frente * 2 * s, corpoY + 3 * s);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function desenharVeiculoCheio(ctx, x, y, alturaPx, larguraPx, cor, rumo, classe) {
+      const s = Math.max(0.9, Math.min(1.45, larguraPx / 22, Math.max(alturaPx, 18) / 20));
+      const frente = rumo || -1;
+      const barco = classe === "barco";
+      const longo = classe === "onibus" || classe === "caminhao" || classe === "trem";
+      const fino = classe === "moto" || classe === "bicicleta";
+      const comp = (longo ? 30 : fino ? 16 : 22) * s;
+      const larg = (fino ? 5 : barco ? 9 : 12) * s;
+      const y0 = frente < 0 ? -comp : 0;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = "#1a140e";
+      ctx.lineWidth = Math.max(1.2, 1.3 * s);
+      ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
+      ctx.beginPath();
+      ctx.ellipse(0, 2, larg * 0.7, 3 * s, 0, 0, Math.PI * 2);
+      ctx.fill();
+      if (barco) {
+        ctx.fillStyle = cor;
+        ctx.beginPath();
+        ctx.moveTo(0, frente < 0 ? y0 : y0 + comp);
+        ctx.lineTo(larg * 0.55, y0 + comp * 0.32);
+        ctx.lineTo(larg * 0.36, y0 + comp * 0.92);
+        ctx.lineTo(-larg * 0.36, y0 + comp * 0.92);
+        ctx.lineTo(-larg * 0.55, y0 + comp * 0.32);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+        return;
+      }
+      ctx.fillStyle = "#1a140e";
+      for (const py of [y0 + 4 * s, y0 + comp - 4 * s]) {
+        ctx.beginPath();
+        ctx.arc(-larg * 0.55, py, fino ? 2.1 * s : 2.6 * s, 0, Math.PI * 2);
+        ctx.arc(larg * 0.55, py, fino ? 2.1 * s : 2.6 * s, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = cor;
+      ctx.beginPath();
+      ctx.rect(-larg * 0.48, y0 + 2 * s, larg * 0.96, comp - 4 * s);
+      ctx.fill();
+      ctx.stroke();
+      if (!fino) {
+        const cabine = frente < 0 ? y0 + 3 * s : y0 + comp * 0.46;
+        ctx.fillStyle = "rgba(244, 241, 234, 0.9)";
+        ctx.beginPath();
+        ctx.rect(-larg * 0.3, cabine, larg * 0.6, comp * 0.28);
+        ctx.fill();
+        ctx.stroke();
+      }
+      const nariz = frente < 0 ? y0 + 3 * s : y0 + comp - 3 * s;
+      ctx.fillStyle = "#f4f1ea";
+      ctx.beginPath();
+      ctx.arc(-larg * 0.22, nariz, 1.3 * s, 0, Math.PI * 2);
+      ctx.arc(larg * 0.22, nariz, 1.3 * s, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function desenharObjetoCheio(ctx, x, y, alturaPx, cor) {
+      const h = Math.max(14, alturaPx);
+      const largura = h * 0.72;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.fillStyle = "rgba(0, 0, 0, 0.25)";
+      ctx.beginPath();
+      ctx.ellipse(2, 2, largura * 0.4, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = cor;
+      ctx.strokeStyle = "#1a140e";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-largura / 2, 0);
+      ctx.lineTo(largura / 2, 0);
+      ctx.lineTo(largura / 2, -h);
+      ctx.lineTo(-largura / 2, -h);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function desenharPlanta(obj, x, y, comprimento) {
+      const ppm = pixelsPorMetro(comprimento);
+      const cor = cores[obj.categoria] || cores.objeto;
+      const rumo = rumoDe(obj.sentido);
+      mapaCtx.save();
+      mapaCtx.translate(x, y);
+      if (rumo === 1) mapaCtx.rotate(Math.PI);
+      mapaCtx.lineJoin = "round";
+      mapaCtx.strokeStyle = "#1a140e";
+      mapaCtx.lineWidth = 1.4;
+      mapaCtx.fillStyle = cor;
+      if (obj.categoria === "pessoa") {
+        const r = Math.max(8, 0.36 * ppm);
+        mapaCtx.beginPath();
+        mapaCtx.ellipse(0, r * 0.5, r, r * 0.68, 0, 0, Math.PI * 2);
+        mapaCtx.fill();
+        mapaCtx.stroke();
+        mapaCtx.beginPath();
+        mapaCtx.arc(0, -r * 0.62, r * 0.55, 0, Math.PI * 2);
+        mapaCtx.fill();
+        mapaCtx.stroke();
+        mapaCtx.beginPath();
+        mapaCtx.moveTo(0, -r * 1.35);
+        mapaCtx.lineTo(-r * 0.36, -r * 0.9);
+        mapaCtx.lineTo(r * 0.36, -r * 0.9);
+        mapaCtx.closePath();
+        mapaCtx.fill();
+      } else if (obj.categoria === "animal") {
+        const r = Math.max(6, 0.3 * ppm);
+        if (obj.classe === "passaro") {
+          mapaCtx.beginPath();
+          mapaCtx.ellipse(0, 0, r * 0.55, r * 1.15, 0, 0, Math.PI * 2);
+          mapaCtx.fill();
+          mapaCtx.stroke();
+          mapaCtx.beginPath();
+          mapaCtx.moveTo(-r * 1.6, r * 0.1);
+          mapaCtx.lineTo(0, -r * 0.35);
+          mapaCtx.lineTo(r * 1.6, r * 0.1);
+          mapaCtx.closePath();
+          mapaCtx.fill();
+          mapaCtx.stroke();
+        } else {
+          mapaCtx.beginPath();
+          mapaCtx.ellipse(0, r * 0.35, r * 0.8, r * 1.45, 0, 0, Math.PI * 2);
+          mapaCtx.fill();
+          mapaCtx.stroke();
+          mapaCtx.beginPath();
+          mapaCtx.arc(0, -r * 1.25, r * 0.5, 0, Math.PI * 2);
+          mapaCtx.fill();
+          mapaCtx.stroke();
+        }
+      } else if (obj.categoria === "veiculo") {
+        const fino = obj.classe === "moto" || obj.classe === "bicicleta";
+        const longo = obj.classe === "onibus" || obj.classe === "caminhao" || obj.classe === "trem";
+        const barco = obj.classe === "barco";
+        const comp = (barco ? 3.2 : longo ? 6.8 : fino ? 1.8 : 4.2) * ppm;
+        const larg = (barco ? 1.1 : longo ? 2.3 : fino ? 0.55 : 1.7) * ppm;
+        if (barco) {
+          mapaCtx.beginPath();
+          mapaCtx.moveTo(0, -comp / 2);
+          mapaCtx.lineTo(larg / 2, -comp * 0.05);
+          mapaCtx.lineTo(larg * 0.32, comp / 2);
+          mapaCtx.lineTo(-larg * 0.32, comp / 2);
+          mapaCtx.lineTo(-larg / 2, -comp * 0.05);
+          mapaCtx.closePath();
+          mapaCtx.fill();
+          mapaCtx.stroke();
+        } else {
+          trilhaArredondada(mapaCtx, -larg / 2, -comp / 2, larg, comp, Math.min(8, larg / 3));
+          mapaCtx.fill();
+          mapaCtx.stroke();
+          if (!fino) {
+            mapaCtx.fillStyle = "rgba(244, 241, 234, 0.88)";
+            trilhaArredondada(mapaCtx, -larg * 0.32, -comp * 0.22, larg * 0.64, comp * 0.36, 3);
+            mapaCtx.fill();
+            mapaCtx.strokeStyle = "#1a140e";
+            mapaCtx.stroke();
+          }
+        }
+      } else {
+        const lado = Math.max(8, 0.7 * ppm);
+        mapaCtx.beginPath();
+        mapaCtx.rect(-lado / 2, -lado / 2, lado, lado);
+        mapaCtx.fill();
+        mapaCtx.stroke();
+      }
+      mapaCtx.restore();
+    }
+
+    function desenharCorpo(obj, pe, alturaPx, larguraPx, cor, rumo) {
+      if (obj.categoria === "pessoa") desenharPessoaCheia(mapaCtx, pe[0], pe[1], alturaPx, cor, rumo);
+      else if (obj.categoria === "animal") desenharAnimalCheio(mapaCtx, pe[0], pe[1], alturaPx, cor, rumo, obj.classe);
+      else if (obj.categoria === "veiculo") desenharVeiculoCheio(mapaCtx, pe[0], pe[1], alturaPx, larguraPx, cor, rumo, obj.classe);
+      else desenharIcone(mapaCtx, pe[0], pe[1] - alturaPx * 0.45, obj.categoria, obj.classe, cor, Math.max(22, alturaPx * 0.7));
+    }
+
+    function desenharAvatar(obj, comprimento, denso) {
+      const w = mapaCanvas.width;
+      const h = mapaCanvas.height;
+      const pe = peNoMapa(obj, comprimento);
+      const cor = cores[obj.categoria] || cores.objeto;
+      const escolhido = chaveSelecao(obj) === selecionado;
+      if (denso && !escolhido) {
+        desenharIcone(mapaCtx, pe[0], pe[1], obj.categoria, obj.classe, cor, 28);
+        return pe;
+      }
+      if (vistaMapa === "cima") {
+        desenharPlanta(obj, pe[0], pe[1], comprimento);
+        if (escolhido) anelEscolhido(mapaCtx, pe[0], pe[1], 18);
+        return pe;
+      }
+      const minimo = obj.categoria === "pessoa" ? 36 : obj.categoria === "veiculo" ? 22 : 28;
+      let alturaPx = minimo;
+      let larguraPx = 16;
+      if (modeloPronto()) {
+        const chao = chaoNaPlaca(obj);
+        const horizonte = placa.horizonte;
+        const g = chao ? Math.max(0.28, Math.min(1, (chao.v - horizonte) / Math.max(0.08, 1 - horizonte))) : 0.6;
+        alturaPx = Math.max(minimo, (obj.categoria === "pessoa" ? 150 : 100) * g);
+        larguraPx = Math.max(10, alturaPx * 0.42);
+      } else {
+        const xVia = xNaVia(mapaAtual, obj.x, obj.z);
+        const topo = projetar(xVia, obj.z, obj.altura || 1.6, w, h, comprimento);
+        const borda = projetar(xNaVia(mapaAtual, obj.x + (obj.raio || 0.28), obj.z), obj.z, 0, w, h, comprimento);
+        alturaPx = Math.max(minimo, pe[1] - topo[1]);
+        larguraPx = Math.max(8, Math.abs(borda[0] - pe[0]) * 2);
+      }
+      desenharCorpo(obj, pe, alturaPx, larguraPx, cor, rumoDe(obj.sentido));
+      if (escolhido) anelEscolhido(mapaCtx, pe[0], pe[1] - alturaPx * 0.45, Math.max(16, alturaPx * 0.38));
+      return pe;
+    }
+
+    function desenharMais(ctx, x, y, ligado) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(x, y, 8, 0, Math.PI * 2);
+      ctx.fillStyle = ligado ? "#3ddc97" : "#1c1a17";
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = "#f4f1ea";
+      ctx.stroke();
+      ctx.fillStyle = ligado ? "#12110f" : "#f4f1ea";
+      ctx.font = "bold 14px ui-sans-serif, system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(ligado ? "–" : "+", x, y + 0.5);
+      ctx.restore();
+      return { x: x, y: y, r: 12 };
+    }
+
+    function desenharFicha(ctx, x, y, linhas, limiteW, limiteH) {
+      ctx.save();
+      ctx.font = "13px ui-sans-serif, system-ui, sans-serif";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      let largura = 88;
+      for (const texto of linhas) largura = Math.max(largura, ctx.measureText(texto).width + 16);
+      const altura = linhas.length * 18 + 12;
+      let esquerda = x + 16;
+      let topo = y - altura / 2;
+      if (esquerda + largura > limiteW - 8) esquerda = Math.max(8, x - 16 - largura);
+      if (topo < 8) topo = 8;
+      if (topo + altura > limiteH - 8) topo = Math.max(8, limiteH - 8 - altura);
+      ctx.fillStyle = "rgba(18, 17, 15, 0.94)";
+      ctx.strokeStyle = "#3a342c";
+      ctx.lineWidth = 1;
+      trilhaArredondada(ctx, esquerda, topo, largura, altura, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#f4f1ea";
+      linhas.forEach((texto, i) => {
+        ctx.fillText(texto, esquerda + 8, topo + 15 + i * 18);
+      });
+      ctx.restore();
+    }
+
+    function fichaMapa(obj) {
+      const nome = (obj.rotulo || obj.classe || "objeto") + " " + obj.id;
+      return [
+        nome,
+        (sentidoLegivel[obj.sentido] || "Parado") + " · " + Math.round((obj.confianca || 0) * 100) + "%",
+        "x " + Number(obj.x).toFixed(1) + " m · z " + Number(obj.z).toFixed(1) + " m",
+        "Câmera " + (obj.camera || "—")
+      ];
+    }
+
+    function mapaDenso(pontos) {
+      if (pontos.length >= 6) return true;
+      for (let i = 0; i < pontos.length; i++) {
+        for (let j = i + 1; j < pontos.length; j++) {
+          if (Math.hypot(pontos[i].x - pontos[j].x, pontos[i].y - pontos[j].y) < 28) return true;
+        }
+      }
+      return false;
+    }
+
+    function videoDenso(caixas) {
+      if (caixas.length >= 6) return true;
+      for (let i = 0; i < caixas.length; i++) {
+        for (let j = i + 1; j < caixas.length; j++) {
+          const a = caixas[i];
+          const b = caixas[j];
+          const sobreY = Math.min(a.y2, b.y2) - Math.max(a.y1, b.y1);
+          const menorY = Math.min(a.y2 - a.y1, b.y2 - b.y1);
+          const sobreX = Math.min(a.x2, b.x2) - Math.max(a.x1, b.x1);
+          if (menorY > 8 && sobreY > menorY * 0.35 && sobreX > -36) return true;
+        }
+      }
+      return false;
+    }
+
+    function espalharMais(pontos, largura, altura, deslocarX) {
+      const ordenados = pontos.map((p, i) => ({ x: p.x, y: p.y, i })).sort((a, b) => a.y - b.y);
+      const n = ordenados.length;
+      const folga = 14;
+      const espacoNatural = 22;
+      const saida = new Array(n);
+      const cabe = folga + n * espacoNatural <= altura - folga;
+      if (cabe) {
+        let cursor = folga;
+        for (const item of ordenados) {
+          let y = Math.max(item.y, cursor);
+          y = Math.min(altura - folga, y);
+          cursor = y + espacoNatural;
+          saida[item.i] = { x: Math.min(largura - folga, Math.max(folga, item.x + deslocarX)), y: y };
+        }
+        return saida;
+      }
+      const espaco = (altura - folga * 2) / Math.max(n, 1);
+      ordenados.forEach((item, ordem) => {
+        saida[item.i] = {
+          x: Math.min(largura - folga, Math.max(folga, item.x + deslocarX)),
+          y: folga + ordem * espaco + espaco / 2
+        };
+      });
+      return saida;
+    }
+
+    function maisAoLado(pontos, largura, altura) {
+      const saida = new Array(pontos.length);
+      const usados = [];
+      pontos.forEach((ponto, i) => {
+        let escolhido = null;
+        for (let t = 0; t < 12; t++) {
+          const ang = -Math.PI / 2 + t * (Math.PI / 6);
+          const raio = 16 + Math.floor(t / 8) * 12;
+          const x = Math.min(largura - 14, Math.max(14, ponto.x + Math.cos(ang) * raio));
+          const y = Math.min(altura - 14, Math.max(14, ponto.y + Math.sin(ang) * raio));
+          const bate = usados.some((ocupado) => Math.hypot(ocupado.x - x, ocupado.y - y) < 18);
+          if (!bate) {
+            escolhido = { x: x, y: y };
+            break;
+          }
+        }
+        if (!escolhido) escolhido = { x: Math.min(largura - 14, ponto.x + 16), y: ponto.y };
+        usados.push(escolhido);
+        saida[i] = escolhido;
+      });
+      return saida;
+    }
+
+    function desenharMapa3d(msg) {
+      const mapa = msg.mapa || {};
+      chaoVivo = mapa;
+      if (msg.acumulado) ultimoAcumulado = msg.acumulado;
+      if (quadroFixo) return;
+      pintarChao(mapa, mapa.objetos || [], mapa.resumo || {});
+      if (ultimoAcumulado.length) desenharObjetos(ultimoAcumulado, mapa.resumo || {});
+    }
+
+    function pintarChao(mapa, objetos, resumo) {
+      const comprimento = numero(mapa.comprimento_m, 18);
+      desenharChao(mapa);
+      const ordem = objetos.slice().sort((a, b) => {
+        const marcaA = chaveSelecao(a) === selecionado ? 1 : 0;
+        const marcaB = chaveSelecao(b) === selecionado ? 1 : 0;
+        if (marcaA !== marcaB) return marcaA - marcaB;
+        return b.z - a.z;
+      });
+      const previa = ordem.map((obj) => {
+        const pe = peNoMapa(obj, comprimento);
+        return { obj: obj, x: pe[0], y: pe[1] };
+      });
+      const denso = mapaDenso(previa);
+      alvosMapa = [];
+      const pes = ordem.map((obj) => desenharAvatar(obj, comprimento, denso));
+      if (denso) {
+        const mais = maisAoLado(pes.map((pe) => ({ x: pe[0], y: pe[1] })), mapaCanvas.width, mapaCanvas.height);
+        pes.forEach((pe, i) => {
+          const obj = ordem[i];
+          const abertoEste = aberto.mapa === chaveObj(obj);
+          if (Math.hypot(mais[i].x - pe[0], mais[i].y - pe[1]) > 26) {
+            mapaCtx.strokeStyle = "rgba(244, 241, 234, 0.55)";
+            mapaCtx.lineWidth = 1;
+            mapaCtx.beginPath();
+            mapaCtx.moveTo(pe[0], pe[1]);
+            mapaCtx.lineTo(mais[i].x, mais[i].y);
+            mapaCtx.stroke();
+          }
+          const hit = desenharMais(mapaCtx, mais[i].x, mais[i].y, abertoEste);
+          alvosMapa.push({ x: hit.x, y: hit.y, r: hit.r, chave: chaveObj(obj) });
+        });
+        const indice = ordem.findIndex((obj) => chaveObj(obj) === aberto.mapa);
+        if (indice >= 0) {
+          desenharFicha(mapaCtx, mais[indice].x, mais[indice].y, fichaMapa(ordem[indice]), mapaCanvas.width, mapaCanvas.height);
+        }
+      }
+      desenharObjetos(objetos, resumo);
+    }
+
+    function desenharLeitura(contexto, caixas, linhas, papel) {
+      const lista = caixas || [];
+      const alvos = [];
+      const nomePapel = papel || "ida";
+      contexto.save();
+      contexto.lineWidth = 2;
+      contexto.font = "14px ui-sans-serif, system-ui, sans-serif";
+      contexto.textAlign = "left";
+      contexto.textBaseline = "alphabetic";
+      for (const linha of linhas || []) {
+        contexto.strokeStyle = "#f4f1ea";
+        contexto.beginPath();
+        contexto.moveTo(linha.x1, linha.y1);
+        contexto.lineTo(linha.x2, linha.y2);
+        contexto.stroke();
+      }
+      if (!videoDenso(lista)) {
+        for (const caixa of lista) {
+          const cor = cores[caixa.categoria] || cores.objeto;
+          const x = Math.max(6, caixa.x1 - 10);
+          contexto.strokeStyle = cor;
+          contexto.lineWidth = 3;
+          contexto.beginPath();
+          contexto.moveTo(x, caixa.y1);
+          contexto.lineTo(x, caixa.y2);
+          contexto.stroke();
+          contexto.fillStyle = cor;
+          const nome = (caixa.rotulo || caixa.classe || "objeto") + " " + caixa.id;
+          const nota = Math.round((caixa.confianca || 0) * 100) + "%";
+          contexto.fillText(nome + "  " + nota, x + 6, Math.max(16, (caixa.y1 + caixa.y2) / 2));
+          if (chaveSelecao(caixa, nomePapel) === selecionado) {
+            contexto.strokeStyle = "#3ddc97";
+            contexto.lineWidth = 6;
+            contexto.beginPath();
+            contexto.moveTo(x - 3, caixa.y1);
+            contexto.lineTo(x - 3, caixa.y2);
+            contexto.stroke();
+          }
+        }
+        contexto.restore();
+        return alvos;
+      }
+      const ordenados = lista.map((caixa) => ({
+        caixa: caixa,
+        y: (caixa.y1 + caixa.y2) / 2,
+        x: Math.min(contexto.canvas.width - 16, Math.max(36, (caixa.x1 + caixa.x2) / 2)),
+        iconeY: caixa.y1 + Math.max(0, caixa.y2 - caixa.y1) * 0.62
+      }));
+      const mais = espalharMais(ordenados.map((item) => ({ x: 16, y: item.y })), contexto.canvas.width, contexto.canvas.height, 0);
+      ordenados.forEach((item, i) => {
+        const caixa = item.caixa;
+        const cor = cores[caixa.categoria] || cores.objeto;
+        const escolhido = chaveSelecao(caixa, nomePapel) === selecionado;
+        desenharIcone(contexto, item.x, item.iconeY, caixa.categoria, caixa.classe, cor, escolhido ? 34 : 26);
+        if (escolhido) {
+          anelEscolhido(contexto, item.x, item.iconeY, 18);
+          contexto.strokeStyle = "#3ddc97";
+          contexto.lineWidth = 6;
+          contexto.beginPath();
+          contexto.moveTo(caixa.x1 - 8, caixa.y1);
+          contexto.lineTo(caixa.x1 - 8, caixa.y2);
+          contexto.stroke();
+        }
+        if (Math.hypot(mais[i].x - item.x, mais[i].y - item.iconeY) > 14) {
+          contexto.strokeStyle = "rgba(244, 241, 234, 0.55)";
+          contexto.lineWidth = 1;
+          contexto.beginPath();
+          contexto.moveTo(mais[i].x, mais[i].y);
+          contexto.lineTo(item.x, item.iconeY);
+          contexto.stroke();
+        }
+        const hit = desenharMais(contexto, mais[i].x, mais[i].y, aberto[nomePapel] === chaveCaixa(caixa, nomePapel));
+        alvos.push({ x: hit.x, y: hit.y, r: hit.r, chave: chaveCaixa(caixa, nomePapel) });
+      });
+      const indice = ordenados.findIndex((item) => chaveCaixa(item.caixa, nomePapel) === aberto[nomePapel]);
+      if (indice >= 0) {
+        const caixa = ordenados[indice].caixa;
+        const nome = (caixa.rotulo || caixa.classe || "objeto") + " " + caixa.id;
+        desenharFicha(contexto, mais[indice].x, mais[indice].y, [
+          nome,
+          Math.round((caixa.confianca || 0) * 100) + "% de confiança",
+          caixa.categoria || "objeto"
+        ], contexto.canvas.width, contexto.canvas.height);
+      }
+      contexto.restore();
+      return alvos;
+    }
+
+    function repintarMapa() {
+      if (quadroFixo) {
+        const objetos = quadroFixo.objetos || [];
+        const texto = resumoMapa.textContent;
+        pintarChao(chaoVivo, objetos, resumoDe(objetos));
+        if (texto.startsWith("Quadro das")) resumoMapa.textContent = texto;
+        return;
+      }
+      pintarChao(chaoVivo, chaoVivo.objetos || [], chaoVivo.resumo || {});
+      if (ultimoAcumulado.length) desenharObjetos(ultimoAcumulado, chaoVivo.resumo || {});
+    }
+
+    function aplicarVista(nome) {
+      vistaMapa = nome === "cima" ? "cima" : "perspectiva";
+      document.getElementById("vista-perspectiva").setAttribute("aria-pressed", vistaMapa === "perspectiva" ? "true" : "false");
+      document.getElementById("vista-cima").setAttribute("aria-pressed", vistaMapa === "cima" ? "true" : "false");
+      aberto.mapa = "";
+      repintarMapa();
+    }
+
+    function repintarCamera(papel) {
+      const guardado = quadroCamera[papel];
+      if (!guardado) return;
+      const destino = papel === "volta" ? canvasVolta : canvas;
+      const contexto = papel === "volta" ? ctxVolta : ctx;
+      contexto.drawImage(guardado.bitmap, 0, 0);
+      const alvos = desenharLeitura(contexto, guardado.caixas, guardado.linhas, papel);
+      if (papel === "volta") alvosVolta = alvos;
+      else alvosIda = alvos;
+    }
+
+    function pontoCanvas(evento, alvo) {
+      const rect = alvo.getBoundingClientRect();
+      return [
+        (evento.clientX - rect.left) * (alvo.width / Math.max(rect.width, 1)),
+        (evento.clientY - rect.top) * (alvo.height / Math.max(rect.height, 1))
+      ];
+    }
+
+    function clicarMais(evento, alvo, alvos, papel) {
+      const ponto = pontoCanvas(evento, alvo);
+      const hit = alvos.find((item) => Math.hypot(item.x - ponto[0], item.y - ponto[1]) <= item.r);
+      if (!hit) {
+        if (!aberto[papel]) return;
+        aberto[papel] = "";
+      } else {
+        aberto[papel] = aberto[papel] === hit.chave ? "" : hit.chave;
+      }
+      if (papel === "mapa") repintarMapa();
+      else repintarCamera(papel);
+    }
+
+    function cursorAlvo(evento, alvo, alvos) {
+      const ponto = pontoCanvas(evento, alvo);
+      const hit = alvos.some((item) => Math.hypot(item.x - ponto[0], item.y - ponto[1]) <= item.r);
+      alvo.style.cursor = hit ? "pointer" : "default";
+    }
+    function celula(texto, numerica) {
+      const td = document.createElement("td");
+      if (numerica) td.className = "num";
+      td.textContent = texto;
+      return td;
+    }
+
+    function titulo(texto) {
+      const nome = String(texto || "objeto");
+      return nome.charAt(0).toUpperCase() + nome.slice(1);
+    }
+
+    function tipoDe(obj) {
+      const tipos = { pessoa: "pessoa", veiculo: "veículo", animal: "animal", objeto: "objeto" };
+      if (obj.tipo) return obj.tipo;
+      return tipos[obj.categoria] || obj.categoria || "—";
+    }
+
+    function nomeTela(texto) {
+      return String(texto || "").replaceAll("volta", "Saída").replaceAll("ida", "Entrada");
+    }
+
+    function nomeCamera(obj) {
+      const papel = obj.papel || obj.camera || "";
+      if (papel === "ida" || papel === "entrada") return "Entrada";
+      if (papel === "volta" || papel === "saida" || papel === "saída") return "Saída";
+      return papel || "—";
+    }
+
+    function vezesDe(obj, chave) {
+      if (obj[chave] == null || obj[chave] === "") return "—";
+      const valor = Number(obj[chave]);
+      return Number.isFinite(valor) ? String(valor) : "—";
+    }
+
+    function elementoDe(obj) {
+      const nome = titulo(obj.rotulo || obj.classe);
+      if (obj.id == null || obj.id === "") return nome;
+      return nome + " " + obj.id;
+    }
+
+    function celulaQuando() {
+      const td = document.createElement("td");
+      td.className = "quando";
+      td.textContent = textoQuando();
+      return td;
+    }
+
+    function tempoDe(obj) {
+      if (obj.tempo_s == null || obj.tempo_s === "") return "—";
+      const valor = Number(obj.tempo_s);
+      if (!Number.isFinite(valor)) return "—";
+      if (valor < 10) return valor.toFixed(1).replace(".", ",") + " s";
+      return Math.round(valor) + " s";
+    }
+
+    function velocidadeDe(obj) {
+      if (obj.velocidade_m_s == null || obj.velocidade_m_s === "") return "—";
+      const valor = Number(obj.velocidade_m_s);
+      if (!Number.isFinite(valor)) return "—";
+      return valor.toFixed(1).replace(".", ",") + " m/s";
+    }
+
+    function linhaObjeto(obj) {
+      const tr = document.createElement("tr");
+      const chave = chaveSelecao(obj);
+      if (chave) {
+        tr.dataset.chave = chave;
+        tr.tabIndex = 0;
+        tr.setAttribute("aria-pressed", chave === selecionado ? "true" : "false");
+        if (chave === selecionado) tr.className = "marcada";
+        const escolher = () => escolherElemento(obj);
+        tr.addEventListener("click", escolher);
+        tr.addEventListener("keydown", (evento) => {
+          if (evento.key === "Enter" || evento.key === " ") {
+            evento.preventDefault();
+            escolher();
+          }
+        });
+      }
+      tr.append(
+        celulaQuando(),
+        celula(elementoDe(obj), false),
+        celula(tipoDe(obj), false),
+        celula(nomeCamera(obj), false),
+        celula(vezesDe(obj, "ida"), true),
+        celula(vezesDe(obj, "volta"), true),
+        celula(tempoDe(obj), true),
+        celula(Number(obj.x || 0).toFixed(1), true),
+        celula(Number(obj.z || 0).toFixed(1), true),
+        celula(Math.round((obj.confianca || 0) * 100) + "%", true),
+        celula(obj.companhia || "—", false),
+        celula(velocidadeDe(obj), true),
+        celula(obj.parada || "—", false)
+      );
+      return tr;
+    }
+
+    function desenharObjetos(objetos, resumo) {
+      const ida = Number(resumo.ida || 0);
+      const volta = Number(resumo.volta || 0);
+      const rico = objetos.some((item) => item.tempo_s != null);
+      const frase = ida + " na entrada e " + volta + " na saída. Posição estimada no chão, em metros.";
+      const texto = rico ? frase + " Entrada e saída contam quantas vezes a pessoa passou. O tempo junta os dois sentidos." : frase;
+      resumoMapa.textContent = texto;
+      resumoAnalise.textContent = texto;
+      const linhas = rico ? objetos : objetos.slice().sort((a, b) => (b.confianca || 0) - (a.confianca || 0));
+      for (const corpo of [listaObjetos, listaAnalise]) {
+        corpo.replaceChildren();
+        if (!linhas.length) {
+          const tr = document.createElement("tr");
+          const td = document.createElement("td");
+          td.colSpan = 13;
+          td.textContent = "Nenhum elemento neste quadro.";
+          tr.append(td);
+          corpo.append(tr);
+          continue;
+        }
+        for (const obj of linhas) corpo.append(linhaObjeto(obj));
+      }
+      if (rico) mostrarPassagens(objetoEscolhido(linhas));
+    }
+
+    function escolherElemento(obj) {
+      const chave = chaveSelecao(obj);
+      if (!chave) return;
+      selecionado = selecionado === chave ? "" : chave;
+      repintarMapa();
+      repintarCamera("ida");
+      repintarCamera("volta");
+      mostrarPassagens(selecionado ? obj : null);
+    }
+
+    function objetoEscolhido(lista) {
+      if (!selecionado) return null;
+      return (lista || ultimoAcumulado).find((item) => chaveSelecao(item) === selecionado) || null;
+    }
+
+    function vezesPassagem(obj) {
+      return (Number(obj.ida) || 0) + (Number(obj.volta) || 0);
+    }
+
+    function horaDaPosicao(segundos) {
+      if (ancoraMs != null && Number.isFinite(Number(segundos))) {
+        return new Date(ancoraMs + Number(segundos) * 1000).toLocaleTimeString("pt-BR", {
+          timeZone: "America/Sao_Paulo",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit"
+        });
+      }
+      const total = Math.max(0, Math.round(Number(segundos) || 0));
+      return String(Math.floor(total / 60)).padStart(2, "0") + ":" + String(total % 60).padStart(2, "0");
+    }
+
+    function preencherPassagens(legenda, tempos, obj) {
+      const bloco = legenda.parentElement;
+      const lista = obj && Array.isArray(obj.passagens) ? obj.passagens : [];
+      if (!obj || (vezesPassagem(obj) < 2 && lista.length < 2)) {
+        bloco.hidden = true;
+        tempos.replaceChildren();
+        return;
+      }
+      bloco.hidden = false;
+      const nome = elementoDe(obj);
+      legenda.textContent = lista.length
+        ? nome + " passou " + lista.length + " vezes. Toque um horário para ver a câmera e o radar nesse instante."
+        : nome + " passou " + vezesPassagem(obj) + " vezes. Os horários entram na próxima leitura.";
+      tempos.replaceChildren();
+      lista.forEach((item) => {
+        const botao = document.createElement("button");
+        botao.type = "button";
+        const sentido = item.sentido === "volta" ? "Saída" : "Entrada";
+        botao.textContent = sentido + " · " + horaDaPosicao(item.posicao);
+        botao.addEventListener("click", () => irParaPosicao(Number(item.posicao)));
+        tempos.append(botao);
+      });
+    }
+
+    function mostrarPassagens(obj) {
+      const atual = obj || objetoEscolhido(ultimoAcumulado);
+      preencherPassagens(
+        document.getElementById("passagens-legenda"),
+        document.getElementById("passagens-tempos"),
+        atual
+      );
+      preencherPassagens(
+        document.getElementById("passagens-legenda-analise"),
+        document.getElementById("passagens-tempos-analise"),
+        atual
+      );
+    }
+
+    function preencherTransito(documento) {
+      tabelaTransito.replaceChildren();
+      const features = (documento && documento.features) || [];
+      if (!features.length) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 13;
+        td.textContent = "Esta imagem não traz objetos de trânsito.";
+        tr.append(td);
+        tabelaTransito.append(tr);
+        return;
+      }
+      for (const feature of features) {
+        const props = feature.properties || {};
+        const coords = (feature.geometry && feature.geometry.coordinates) || [0, 0];
+        tabelaTransito.append(linhaObjeto({
+          camera: props.camera,
+          rotulo: props.rotulo,
+          classe: props.classe,
+          categoria: props.categoria,
+          id: props.id,
+          sentido: props.sentido,
+          x: coords[0],
+          z: coords[1],
+          confianca: props.confianca
+        }));
+      }
+    }
+
+    async function abrirFoto(nome) {
+      fotoGrande.src = "/fotos/" + nome;
+      tabelaTransito.replaceChildren();
+      dialogo.showModal();
+      if (!nomeSeguro(nome) || !nome.endsWith(".png")) return;
+      try {
+        const resposta = await fetch("/transito/" + nome);
+        if (!resposta.ok) return;
+        preencherTransito(await resposta.json());
+      } catch (erro) {
+        return;
+      }
+    }
+
+    function publicarRecortes(papel, nome, bitmap, caixas) {
+      const pessoas = (caixas || []).filter((caixa) => caixa.classe === "pessoa" || caixa.categoria === "pessoa");
+      const ordenadas = pessoas.slice().sort((a, b) => ((b.x2 - b.x1) * (b.y2 - b.y1)) - ((a.x2 - a.x1) * (a.y2 - a.y1))).slice(0, 12);
+      const tela = document.createElement("canvas");
+      const contexto = tela.getContext("2d");
+      const itens = [];
+      for (const caixa of ordenadas) {
+        const x = Math.max(0, Math.floor(caixa.x1));
+        const y = Math.max(0, Math.floor(caixa.y1));
+        const largura = Math.max(1, Math.min(bitmap.width - x, Math.ceil(caixa.x2) - x));
+        const altura = Math.max(1, Math.min(bitmap.height - y, Math.ceil(caixa.y2) - y));
+        if (largura < 2 || altura < 2) continue;
+        tela.width = largura;
+        tela.height = altura;
+        contexto.drawImage(bitmap, x, y, largura, altura, 0, 0, largura, altura);
+        itens.push({
+          papel: papel,
+          nome: nome || papel,
+          id: caixa.id,
+          rotulo: caixa.rotulo || "pessoa",
+          confianca: caixa.confianca || 0,
+          url: tela.toDataURL("image/jpeg", 0.8)
+        });
+      }
+      recortesPorCamera[papel] = { nome: nome || papel, itens: itens, total: pessoas.length };
+      desenharRecortes();
+    }
+
+    function desenharRecortes() {
+      const faixa = document.getElementById("faixa-recortes");
+      const legenda = document.getElementById("recortes-legenda");
+      const grupos = [recortesPorCamera.ida, recortesPorCamera.volta];
+      const itens = grupos.flatMap((grupo) => grupo.itens);
+      const total = grupos.reduce((soma, grupo) => soma + grupo.total, 0);
+      if (!itens.length) {
+        faixa.replaceChildren();
+        legenda.textContent = "Nenhuma pessoa neste quadro.";
+        return;
+      }
+      const limite = total > itens.length ? " As mais próximas de cada câmera." : "";
+      legenda.textContent = total + " pessoas neste quadro, com o rosto visível." + limite;
+      faixa.replaceChildren();
+      for (const item of itens) {
+        const figura = document.createElement("figure");
+        figura.className = "recorte";
+        const botao = document.createElement("button");
+        botao.type = "button";
+        botao.setAttribute("aria-label", "Ampliar " + item.rotulo + " " + item.id);
+        botao.addEventListener("click", () => {
+          fotoGrande.src = item.url;
+          fotoGrande.alt = item.rotulo + " " + item.id + ", rosto visível";
+          tabelaTransito.replaceChildren();
+          dialogo.showModal();
+        });
+        const img = document.createElement("img");
+        img.src = item.url;
+        img.alt = "";
+        botao.append(img);
+        const texto = document.createElement("figcaption");
+        texto.textContent = item.nome + " · " + item.rotulo + " " + item.id + " · " + Math.round(item.confianca * 100) + "%";
+        figura.append(botao, texto);
+        faixa.append(figura);
+      }
+    }
+
+    function posicaoDaBarra() {
+      return (Number(linhaUnica.value) / 1000) * duracaoLinha;
+    }
+
+    function instanteMostrado() {
+      return seguindoAoVivo ? posicaoAoVivo : posicaoDaBarra();
+    }
+
+    function textoQuando() {
+      if (ancoraMs == null) return "—";
+      const data = new Date(ancoraMs + instanteMostrado() * 1000);
+      return data.toLocaleString("pt-BR", {
+        timeZone: "America/Sao_Paulo",
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit"
+      });
+    }
+
+    function atualizarQuando() {
+      const texto = textoQuando();
+      relogioLinha.textContent = seguindoAoVivo
+        ? "Ao vivo · " + texto + " · o fim da barra é o instante atual."
+        : "Revisão · " + texto + " · câmeras e radar no mesmo ponto da barra.";
+      for (const celula of document.querySelectorAll("td.quando")) celula.textContent = texto;
+    }
+
+    function notasFonte(revisao) {
+      for (const id of ["nota-ida", "nota-volta"]) {
+        const nota = document.getElementById(id);
+        if (!nota) continue;
+        nota.textContent = revisao
+          ? "O mesmo quadro do mapeamento, no instante da barra."
+          : "O mesmo quadro do mapeamento, no instante ao vivo.";
+      }
+    }
+
+    function marcarAncora(parede, posicao) {
+      if (!Number.isFinite(parede) || !Number.isFinite(Number(posicao))) return;
+      ancoraMs = parede - Number(posicao) * 1000;
+    }
+
+    let leituraMostrada;
+    let viaMostrada;
+
+    function dizerVia() {
+      const nota = document.getElementById("nota-via");
+      if (!nota) return;
+      if (cruzamentoPronto() && placa.chao.vista === "planta") {
+        const postes = (placa.chao.postes || []).length;
+        const arvores = (placa.chao.arvores || []).length;
+        const bancos = (placa.chao.bancos || []).length;
+        nota.textContent = "Cruzamento visto de cima: " + (placa.chao.bracos || 1)
+          + " ruas, calçadas, " + postes + " postes, " + arvores + " árvores e " + bancos + " bancos.";
+        return;
+      }
+      if (cruzamentoPronto()) {
+        const ruas = placa.chao.bracos || placa.chao.ruas.length;
+        const faixas = (placa.chao.travessias || []).length;
+        const farois = (placa.chao.farois || []).length;
+        nota.textContent = "Mapa 3D do quadro parado: " + ruas + (ruas === 1 ? " rua" : " ruas")
+          + ", " + faixas + (faixas === 1 ? " faixa" : " faixas")
+          + " e " + farois + (farois === 1 ? " farol" : " faróis") + ".";
+        return;
+      }
+      nota.textContent = "A via fica reta até o mapa 3D da cena ficar pronto.";
+    }
+
+    function soltarPacote(pacote) {
+      if (!pacote || !pacote.bitmap) return;
+      if (quadroCamera.ida === pacote || quadroCamera.volta === pacote) return;
+      pacote.bitmap.close();
+      pacote.bitmap = null;
+    }
+
+    function descartarLeitura(item) {
+      if (!item) return;
+      if (quadroCamera.ida === item.ida) quadroCamera.ida = null;
+      if (quadroCamera.volta === item.volta) quadroCamera.volta = null;
+      soltarPacote(item.ida);
+      soltarPacote(item.volta);
+    }
+
+    function pacoteCamera(camera) {
+      if (!camera || typeof camera.jpeg !== "string" || !camera.jpeg) return null;
+      try {
+        return {
+          nome: camera.nome || "",
+          posicao: Number(camera.posicao),
+          bytes: Uint8Array.from(atob(camera.jpeg), (c) => c.charCodeAt(0)),
+          caixas: camera.caixas || [],
+          linhas: camera.linhas || [],
+          bitmap: null
+        };
+      } catch (erro) {
+        return null;
+      }
+    }
+
+    function guardarLeitura(msg, ida, volta) {
+      const posicao = Number(ida && ida.posicao != null ? ida.posicao : msg.posicao);
+      if (!Number.isFinite(posicao)) return;
+      const mapa = msg.mapa || {};
+      if (Array.isArray(mapa.via) && mapa.via.length >= 2) {
+        viaCena = mapa.via;
+        viaMostrada = undefined;
+        dizerVia();
+      }
+      const chave = Math.round(posicao * 2) / 2;
+      const item = {
+        posicao: posicao,
+        ida: pacoteCamera(ida),
+        volta: pacoteCamera(volta),
+        objetos: mapa.objetos || [],
+        resumo: mapa.resumo || {}
+      };
+      if (!item.ida && !item.volta) return;
+      const indice = leituras.findIndex((lido) => Math.round(lido.posicao * 2) / 2 === chave);
+      if (indice >= 0) descartarLeitura(leituras.splice(indice, 1)[0]);
+      leituras.push(item);
+      while (leituras.length > 1300) descartarLeitura(leituras.shift());
+    }
+
+    function leituraPerto(segundos) {
+      let melhor = null;
+      let dist = Infinity;
+      for (const item of leituras) {
+        const delta = Math.abs(item.posicao - segundos);
+        if (delta < dist) {
+          dist = delta;
+          melhor = item;
+        }
+      }
+      return melhor;
+    }
+
+    function leituraDoInstante(segundos, aoVivo) {
+      if (!leituras.length) return null;
+      const perto = leituraPerto(segundos);
+      if (!aoVivo) return perto;
+      if (perto && Math.abs(perto.posicao - segundos) <= 4) return perto;
+      return leituras[leituras.length - 1];
+    }
+
+    function limparQuadro(papel) {
+      const destino = papel === "volta" ? canvasVolta : canvas;
+      const contexto = papel === "volta" ? ctxVolta : ctx;
+      contexto.fillStyle = "#10151c";
+      contexto.fillRect(0, 0, destino.width, destino.height);
+      contexto.fillStyle = "#c5bfb4";
+      contexto.font = "16px ui-sans-serif, system-ui, sans-serif";
+      contexto.textAlign = "left";
+      contexto.fillText("Sem leitura neste instante da linha.", 24, 42);
+      quadroCamera[papel] = null;
+      const vista = vistaDaCamera(papel);
+      if (vista) {
+        vista.getContext("2d").clearRect(0, 0, vista.width, vista.height);
+      }
+      if (papel === "volta") alvosVolta = [];
+      else alvosIda = [];
+    }
+
+    function vistaDaCamera(papel) {
+      return document.getElementById(papel === "volta" ? "vista-volta" : "vista-ida");
+    }
+
+    function pintarVista(papel, bitmap) {
+      const vista = vistaDaCamera(papel);
+      if (!vista || !bitmap) return;
+      if (vista.width !== bitmap.width || vista.height !== bitmap.height) {
+        vista.width = bitmap.width;
+        vista.height = bitmap.height;
+      }
+      vista.hidden = false;
+      vista.getContext("2d").drawImage(bitmap, 0, 0);
+    }
+
+    async function desenharQuadro(papel, pacote, pedido) {
+      if (!pacote) return;
+      if (quadroCamera[papel] === pacote && pacote.bitmap) return;
+      if (!pacote.bitmap) {
+        let bitmap;
+        try {
+          bitmap = await createImageBitmap(new Blob([pacote.bytes], { type: "image/jpeg" }));
+        } catch (erro) {
+          if (pedido === pedidoInstante) limparQuadro(papel);
+          return;
+        }
+        if (pedido !== pedidoInstante) {
+          bitmap.close();
+          return;
+        }
+        pacote.bitmap = bitmap;
+      }
+      if (pedido !== pedidoInstante) return;
+      const destino = papel === "volta" ? canvasVolta : canvas;
+      const contexto = papel === "volta" ? ctxVolta : ctx;
+      const anterior = quadroCamera[papel];
+      if (destino.width !== pacote.bitmap.width || destino.height !== pacote.bitmap.height) {
+        destino.width = pacote.bitmap.width;
+        destino.height = pacote.bitmap.height;
+      }
+      quadroCamera[papel] = pacote;
+      if (anterior && anterior !== pacote) soltarPacote(anterior);
+      pintarVista(papel, pacote.bitmap);
+      contexto.drawImage(pacote.bitmap, 0, 0);
+      const alvos = desenharLeitura(contexto, pacote.caixas, pacote.linhas, papel);
+      if (papel === "volta") alvosVolta = alvos;
+      else alvosIda = alvos;
+      publicarRecortes(papel, nomeTela(pacote.nome), pacote.bitmap, pacote.caixas);
+    }
+
+    async function aplicarInstante(segundos, aoVivo) {
+      const pedido = ++pedidoInstante;
+      const item = leituraDoInstante(segundos, !!aoVivo);
+      if (!item) return;
+      await desenharQuadro("ida", item.ida, pedido);
+      if (pedido !== pedidoInstante) return;
+      await desenharQuadro("volta", item.volta, pedido);
+      if (pedido !== pedidoInstante || quadroFixo) return;
+      if (item === leituraMostrada && viaCena === viaMostrada) return;
+      leituraMostrada = item;
+      viaMostrada = viaCena;
+      const objetos = item ? item.objetos : [];
+      const resumo = item && item.resumo ? item.resumo : (chaoVivo.resumo || {});
+      chaoVivo = Object.assign({}, chaoVivo, { via: viaCena, objetos: objetos, resumo: resumo });
+      pintarChao(chaoVivo, objetos, resumo);
+      if (ultimoAcumulado.length) desenharObjetos(ultimoAcumulado, resumo);
+    }
+
+    function barraManda() {
+      return arrastandoLinha || performance.now() < barraAte;
+    }
+
+    function destinoDoVideo(videoFonte, segundos) {
+      const limite = Number.isFinite(videoFonte.duration) && videoFonte.duration > 0.2
+        ? Math.max(0, videoFonte.duration - 0.05)
+        : segundos;
+      return Math.min(Math.max(0, segundos), limite);
+    }
+
+    function sincronizarVideo(papel, segundos, forcar) {
+      const videoFonte = videoDaFonte(papel);
+      if (!videoFonte || videoFonte.hidden || videoFonte.readyState < 1) return;
+      if (!videoFonte.paused) videoFonte.pause();
+      const destino = destinoDoVideo(videoFonte, segundos);
+      const folga = forcar ? 0.04 : 0.2;
+      if (videoFonte.seeking) return;
+      if (Math.abs((videoFonte.currentTime || 0) - destino) <= folga) return;
+      videoFonte.dataset.programa = "1";
+      try {
+        videoFonte.currentTime = destino;
+      } catch (erro) {
+        videoFonte.dataset.programa = "0";
+      }
+    }
+
+    function acompanharAoVivo(ida, volta) {
+      if (ida && ida.posicao != null) sincronizarVideo("ida", Number(ida.posicao), true);
+      if (volta && volta.posicao != null) sincronizarVideo("volta", Number(volta.posicao), true);
+    }
+
+    function entrarAoVivo() {
+      seguindoAoVivo = true;
+      quadroFixo = null;
+      botaoAoVivo.hidden = true;
+      linhaUnica.value = "1000";
+      leituraMostrada = undefined;
+      notasFonte(false);
+      aplicarInstante(posicaoAoVivo, true);
+      atualizarQuando();
+    }
+
+    function irParaPosicao(segundos) {
+      if (!Number.isFinite(segundos)) return;
+      const frac = duracaoLinha > 0 ? segundos / duracaoLinha : 0;
+      linhaUnica.value = String(Math.max(0, Math.min(990, Math.round(frac * 1000))));
+      revisarBarra();
+    }
+
+    function revisarBarra() {
+      if (Number(linhaUnica.value) >= 990) {
+        entrarAoVivo();
+        return;
+      }
+      seguindoAoVivo = false;
+      botaoAoVivo.hidden = false;
+      notasFonte(true);
+      buscarTodas(posicaoDaBarra(), true);
+    }
+
+    function buscarTodas(segundos) {
+      aplicarInstante(segundos, false);
+      atualizarQuando();
+    }
+
+    function conectar() {
+      socket = new WebSocket("ws://" + location.host + "/ao-vivo");
+      socket.onopen = () => { aviso.textContent = "Ligado. Esperando o próximo quadro."; };
+      socket.onclose = () => {
+        aviso.textContent = "Conexão caiu. Tentando de novo.";
+        setTimeout(conectar, 1000);
+      };
+      socket.onmessage = async (evento) => {
+        const meu = ++seq;
+        let msg;
+        try {
+          msg = JSON.parse(evento.data);
+        } catch (erro) {
+          return;
+        }
+        const cameras = msg.cameras && msg.cameras.length ? msg.cameras : [{
+          nome: msg.camera,
+          papel: "ida",
+          jpeg: msg.jpeg,
+          largura: msg.largura,
+          altura: msg.altura,
+          caixas: msg.caixas || [],
+          linhas: msg.linhas || [],
+          posicao: msg.posicao
+        }];
+        const ida = cameras.find((item) => item.papel === "ida") || cameras[0];
+        const volta = cameras.find((item) => item.papel === "volta");
+        const posicaoIda = ida && ida.posicao != null ? ida.posicao : msg.posicao;
+        if (msg.acumulado) ultimoAcumulado = msg.acumulado;
+        guardarLeitura(msg, ida, volta);
+        if (meu !== seq) return;
+        if (seguindoAoVivo && !arrastandoLinha) {
+          const posicao = Number(posicaoIda);
+          if (Number.isFinite(posicao)) posicaoAoVivo = posicao;
+          linhaUnica.value = "1000";
+          await aplicarInstante(posicaoAoVivo, true);
+        }
+        if (meu !== seq) return;
+        marcarAncora(msg.parede_captura_ms, posicaoIda);
+        atualizarQuando();
+        const atraso = Date.now() - msg.parede_captura_ms;
+        latencia.textContent = atraso + " ms";
+        fps.textContent = String(msg.fps);
+        gravacao.textContent = msg.gravacao || (msg.gravando ? "ligada" : "desligada");
+        aviso.textContent = nomeTela(msg.camera);
+        desenharPessoas(msg.pessoas);
+        desenharEventos(msg.eventos);
+        if (socket.readyState === 1) socket.send(JSON.stringify({ atraso_ms: atraso }));
+      };
+    }
+
+    function desenharPessoas(pessoas) {
+      if (!pessoas) return;
+      pessoasEntrada.textContent = String(pessoas.entrada ?? 0);
+      pessoasSaida.textContent = String(pessoas.saida ?? 0);
+      pessoasTotal.textContent = String(pessoas.total ?? 0);
+    }
+
+    function desenharEventos(itens) {
+      const chave = JSON.stringify(itens);
+      if (chave === eventosChave) return;
+      eventosChave = chave;
+      eventos.replaceChildren();
+      if (!itens.length) {
+        const vazio = document.createElement("li");
+        vazio.textContent = "Nenhuma passagem ainda.";
+        eventos.append(vazio);
+        return;
+      }
+      for (const item of itens) {
+        const li = document.createElement("li");
+        const linha = document.createElement("div");
+        linha.className = "passagem";
+        if (nomeSeguro(item.foto)) {
+          const botao = document.createElement("button");
+          botao.type = "button";
+          botao.setAttribute("aria-label", "Ampliar a foto das " + item.hora);
+          const img = document.createElement("img");
+          img.src = "/fotos/" + item.foto;
+          img.alt = "";
+          botao.append(img);
+          botao.addEventListener("click", () => { abrirFoto(item.foto); });
+          linha.append(botao);
+        }
+        const texto = document.createElement("div");
+        const hora = document.createElement("b");
+        hora.textContent = item.hora;
+        const resto = " " + item.classe + " · " + item.direcao + " · " + item.linha
+          + " · " + (item.companhia || "sozinho");
+        texto.append(hora, document.createTextNode(resto));
+        if (item.hipotese) {
+          const nota = document.createElement("div");
+          nota.textContent = "Hipótese " + item.hipotese + ". Não é uma venda.";
+          texto.append(nota);
+        }
+        linha.append(texto);
+        li.append(linha);
+        eventos.append(li);
+      }
+    }
+
+    function horaLegivel(iso) {
+      if (!iso) return "trecho";
+      const data = new Date(iso);
+      if (Number.isNaN(data.getTime())) return iso;
+      return data.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    }
+
+    function escolherVideo(item, tocar) {
+      if (!nomeSeguro(item.arquivo)) return;
+      videoEscolhido = item.arquivo;
+      video.src = item.continuo ? item.arquivo : "/gravacoes/" + item.arquivo;
+      legenda.textContent = item.continuo
+        ? "Arquivo contínuo da " + item.papel + ", no tempo do vídeo. A tabela acima acompanha a análise."
+        : "Trecho das " + horaLegivel(item.inicio) + " às " + horaLegivel(item.fim)
+          + ". " + item.quadros + " quadros espaçados da análise.";
+      for (const botao of listaVideos.querySelectorAll("button")) {
+        botao.setAttribute("aria-pressed", botao.dataset.arquivo === item.arquivo ? "true" : "false");
+      }
+      if (tocar) video.play().catch(() => {});
+    }
+
+    function videoDaFonte(papel) {
+      return document.getElementById(papel === "volta" ? "fonte-volta" : "fonte-ida");
+    }
+
+    function prepararFonte(papel) {
+      const videoFonte = videoDaFonte(papel);
+      if (!videoFonte) return;
+      videoFonte.addEventListener("loadedmetadata", () => {
+        if (Number.isFinite(videoFonte.duration) && videoFonte.duration > duracaoLinha) {
+          duracaoLinha = videoFonte.duration;
+        }
+      });
+      videoFonte.addEventListener("seeked", () => { videoFonte.dataset.programa = "0"; });
+      videoFonte.addEventListener("timeupdate", () => {
+        if (videoFonte.dataset.programa === "1" && !videoFonte.seeking) videoFonte.dataset.programa = "0";
+      });
+    }
+
+    async function lerFontes() {
+      try {
+        const resposta = await fetch("/fontes");
+        if (!resposta.ok) return;
+        fontesContinuas = await resposta.json();
+        for (const item of fontesContinuas) {
+          const papel = item.papel === "volta" ? "volta" : "ida";
+          const videoFonte = videoDaFonte(papel);
+          const nota = document.getElementById(papel === "volta" ? "nota-volta" : "nota-ida");
+          if (!videoFonte || videoFonte.dataset.pronto === "1") continue;
+          videoFonte.dataset.pronto = "1";
+          videoFonte.dataset.programa = "1";
+          if (nota) nota.hidden = false;
+          videoFonte.src = "/fonte/" + papel + "?v=" + Date.now();
+          videoFonte.addEventListener("loadeddata", () => { videoFonte.dataset.programa = "0"; }, { once: true });
+        }
+      } catch (e) {}
+    }
+
+    async function lerVideos() {
+      await lerFontes();
+      try {
+        const resposta = await fetch("/gravacoes");
+        const lista = await resposta.json();
+        const continuos = fontesContinuas.map((item) => ({
+          arquivo: "/fonte/" + item.papel,
+          continuo: true,
+          papel: item.papel,
+          rotulo: "Contínuo · " + item.papel
+        }));
+        const chave = continuos.map((item) => item.arquivo).join("|") + "||" + lista.map((item) => item.arquivo).join("|");
+        if (chave === videosChave) return;
+        videosChave = chave;
+        listaVideos.replaceChildren();
+        for (const item of continuos) {
+          const botao = document.createElement("button");
+          botao.type = "button";
+          botao.dataset.arquivo = item.arquivo;
+          botao.textContent = item.rotulo;
+          botao.addEventListener("click", () => escolherVideo(item, true));
+          listaVideos.append(botao);
+        }
+        if (!lista.length) {
+          const vazio = document.createElement("p");
+          vazio.className = "olho";
+          vazio.textContent = "Nenhum trecho fechado ainda.";
+          listaVideos.append(vazio);
+          return;
+        }
+        for (const item of lista) {
+          const botao = document.createElement("button");
+          botao.type = "button";
+          botao.dataset.arquivo = item.arquivo;
+          botao.textContent = horaLegivel(item.inicio) + " · " + item.quadros + " quadros";
+          botao.addEventListener("click", () => escolherVideo(item, true));
+          listaVideos.append(botao);
+        }
+        const atual = lista.find((item) => item.arquivo === videoEscolhido) || lista[0];
+        if (!videoEscolhido) escolherVideo(atual, false);
+        else {
+          for (const botao of listaVideos.querySelectorAll("button")) {
+            botao.setAttribute("aria-pressed", botao.dataset.arquivo === videoEscolhido ? "true" : "false");
+          }
+        }
+      } catch (e) {}
+    }
+
+    function serieAtual(dados) {
+      if (serie === "direcao") return dados.direcoes || [];
+      if (serie === "companhia") return dados.companhia || [];
+      if (serie === "potencial") return dados.potencial || [];
+      return (dados.horas || []).filter((item) => item.total > 0).map((item) => ({
+        rotulo: item.hora + "h",
+        total: item.total,
+        hora: item.hora
+      }));
+    }
+
+    function minutoDoDia(hora) {
+      const partes = String(hora || "0:0:0").split(":");
+      return (Number(partes[0]) || 0) + (Number(partes[1]) || 0) / 60 + (Number(partes[2]) || 0) / 3600;
+    }
+
+    function corDirecao(direcao) {
+      if (direcao === "ida") return "#3ddc97";
+      if (direcao === "volta") return "#f0a06a";
+      return "#7eb6ff";
+    }
+
+    function desenharHora(horas) {
+      const ctxHora = graficoHora.getContext("2d");
+      const w = graficoHora.width;
+      const h = graficoHora.height;
+      ctxHora.clearRect(0, 0, w, h);
+      ctxHora.fillStyle = "#12110f";
+      ctxHora.fillRect(0, 0, w, h);
+      const lista = horas && horas.length ? horas : Array.from({ length: 24 }, (_, i) => ({
+        hora: String(i).padStart(2, "0"),
+        total: 0
+      }));
+      const maior = Math.max(1, ...lista.map((item) => item.total));
+      const esquerda = 36;
+      const base = h - 28;
+      const topo = 16;
+      const largura = (w - esquerda - 12) / lista.length;
+      faixasHora = [];
+      ctxHora.strokeStyle = "#3a342c";
+      ctxHora.beginPath();
+      ctxHora.moveTo(esquerda, topo);
+      ctxHora.lineTo(esquerda, base);
+      ctxHora.lineTo(w - 8, base);
+      ctxHora.stroke();
+      ctxHora.fillStyle = "#b7b0a4";
+      ctxHora.font = "12px ui-sans-serif, system-ui, sans-serif";
+      ctxHora.fillText(String(maior), 4, topo + 10);
+      ctxHora.fillText("0", 18, base);
+      lista.forEach((item, indice) => {
+        const x = esquerda + indice * largura + 3;
+        const altura = Math.round((base - topo - 8) * item.total / maior);
+        const marcado = filtroHora === item.hora;
+        ctxHora.fillStyle = marcado ? "#f4f1ea" : "#3ddc97";
+        ctxHora.fillRect(x, base - altura, Math.max(4, largura - 6), altura);
+        faixasHora.push({ x, w: largura, hora: item.hora });
+        if (indice % 3 === 0) ctxHora.fillText(item.hora, x, h - 8);
+      });
+    }
+
+    function desenharTempo(eventos) {
+      const ctxTempo = linhaTempo.getContext("2d");
+      const w = linhaTempo.width;
+      const h = linhaTempo.height;
+      ctxTempo.clearRect(0, 0, w, h);
+      ctxTempo.fillStyle = "#12110f";
+      ctxTempo.fillRect(0, 0, w, h);
+      const esquerda = 28;
+      const direita = w - 12;
+      const eixo = h - 28;
+      ctxTempo.strokeStyle = "#3a342c";
+      ctxTempo.beginPath();
+      ctxTempo.moveTo(esquerda, eixo);
+      ctxTempo.lineTo(direita, eixo);
+      ctxTempo.stroke();
+      ctxTempo.fillStyle = "#b7b0a4";
+      ctxTempo.font = "12px ui-sans-serif, system-ui, sans-serif";
+      for (let hora = 0; hora <= 24; hora += 6) {
+        const x = esquerda + (direita - esquerda) * hora / 24;
+        ctxTempo.fillText(String(hora).padStart(2, "0"), x - 8, h - 8);
+        ctxTempo.beginPath();
+        ctxTempo.moveTo(x, eixo);
+        ctxTempo.lineTo(x, eixo + 6);
+        ctxTempo.stroke();
+      }
+      faixasTempo = [];
+      if (!eventos.length) {
+        ctxTempo.fillText("Sem passagens nesta linha do tempo.", esquerda, 36);
+        return;
+      }
+      const ocupacao = {};
+      eventos.forEach((item, indice) => {
+        const minuto = minutoDoDia(item.hora);
+        const x = esquerda + (direita - esquerda) * minuto / 24;
+        const chave = String(Math.round(x / 10));
+        const nivel = ocupacao[chave] || 0;
+        ocupacao[chave] = nivel + 1;
+        const y = eixo - 14 - (nivel % 4) * 16;
+        const marcado = filtroInicio === item.inicio;
+        ctxTempo.fillStyle = corDirecao(item.direcao);
+        ctxTempo.beginPath();
+        ctxTempo.arc(x, y, marcado ? 7 : 5, 0, Math.PI * 2);
+        ctxTempo.fill();
+        faixasTempo.push({ x, y, indice, inicio: item.inicio, hora: item.hora_cheia || "" });
+      });
+    }
+
+    function eventosDoRecorte(eventos) {
+      return eventos.filter((item) => {
+        if (filtroInicio && item.inicio !== filtroInicio) return false;
+        if (!filtroInicio && filtroHora && item.hora_cheia !== filtroHora) return false;
+        return true;
+      });
+    }
+
+    function desenharDetalhe(eventos) {
+      tabelaDetalhe.replaceChildren();
+      const todos = eventosDoRecorte(eventos);
+      const itens = todos.slice().reverse().slice(0, 40);
+      const resto = todos.length > itens.length ? " As 40 mais recentes de " + todos.length + "." : "";
+      if (filtroInicio) filtroDetalhe.textContent = "Uma passagem da linha do tempo.";
+      else if (filtroHora) filtroDetalhe.textContent = "Passagens das " + filtroHora + "h." + resto;
+      else filtroDetalhe.textContent = "Todas as horas." + resto;
+      if (!itens.length) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 7;
+        td.textContent = "Sem passagens neste recorte.";
+        tr.append(td);
+        tabelaDetalhe.append(tr);
+        return;
+      }
+      for (const item of itens) {
+        const tr = document.createElement("tr");
+        if (filtroInicio && item.inicio === filtroInicio) tr.className = "marcada";
+        for (const texto of [item.hora, item.camera || "—", item.classe || "—", item.direcao || "—", item.companhia || "sozinho", item.hipotese || "—"]) {
+          const td = document.createElement("td");
+          td.textContent = texto;
+          tr.append(td);
+        }
+        const tdFoto = document.createElement("td");
+        if (nomeSeguro(item.foto)) {
+          const botao = document.createElement("button");
+          botao.type = "button";
+          botao.setAttribute("aria-label", "Ampliar a foto das " + item.hora);
+          const img = document.createElement("img");
+          img.src = "/fotos/" + item.foto;
+          img.alt = "";
+          botao.append(img);
+          botao.addEventListener("click", () => { abrirFoto(item.foto); });
+          tdFoto.append(botao);
+        } else {
+          tdFoto.textContent = "sem foto";
+        }
+        tr.append(tdFoto);
+        tabelaDetalhe.append(tr);
+      }
+    }
+
+    function desenharIndicador() {
+      const dados = ultimoIndicador;
+      if (!dados) return;
+      if (dados.aviso) avisoHipotese.textContent = dados.aviso;
+      const eventos = dados.eventos || [];
+      desenharHora(dados.horas || []);
+      desenharTempo(eventos);
+      desenharDetalhe(eventos);
+      const ida = eventos.filter((item) => item.direcao === "ida").length;
+      const volta = eventos.filter((item) => item.direcao === "volta").length;
+      tempoLegenda.textContent = "Cada ponto é uma passagem. Verde é ida (" + ida + "), laranja é volta (" + volta + "). A hora é de São Paulo.";
+      const itens = serieAtual(dados);
+      const maior = Math.max(1, ...itens.map((item) => item.total));
+      grafico.replaceChildren();
+      tabela.replaceChildren();
+      if (!itens.length) {
+        const vazio = document.createElement("p");
+        vazio.className = "olho";
+        vazio.textContent = "Sem passagens neste recorte.";
+        grafico.append(vazio);
+        return;
+      }
+      for (const item of itens) {
+        const trilho = document.createElement("div");
+        trilho.className = "trilho";
+        const nome = document.createElement("span");
+        nome.textContent = item.rotulo;
+        const barra = document.createElement("i");
+        barra.style.width = Math.round(100 * item.total / maior) + "%";
+        const total = document.createElement("span");
+        total.textContent = String(item.total);
+        trilho.append(nome, barra, total);
+        grafico.append(trilho);
+        const tr = document.createElement("tr");
+        const tdNome = document.createElement("td");
+        tdNome.textContent = item.rotulo;
+        const tdTotal = document.createElement("td");
+        tdTotal.textContent = String(item.total);
+        tr.append(tdNome, tdTotal);
+        tabela.append(tr);
+      }
+    }
+
+    function escolherSerie(nome) {
+      serie = nome;
+      for (const [chave, botao] of Object.entries(abas)) {
+        botao.setAttribute("aria-pressed", chave === nome ? "true" : "false");
+      }
+      desenharIndicador();
+    }
+
+    function pararReproducao() {
+      if (timerFaixa) clearInterval(timerFaixa);
+      timerFaixa = 0;
+      botaoReproduzir.setAttribute("aria-pressed", "false");
+      botaoReproduzir.textContent = "Reproduzir";
+    }
+
+    function resumoDe(objetos) {
+      return {
+        ida: objetos.filter((item) => item.classe === "pessoa" && item.sentido === "ida").length,
+        volta: objetos.filter((item) => item.classe === "pessoa" && item.sentido === "volta").length
+      };
+    }
+
+    function preencherHora(objetos) {
+      tabelaHora.replaceChildren();
+      if (!objetos.length) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 13;
+        td.textContent = "Nenhum elemento neste quadro.";
+        tr.append(td);
+        tabelaHora.append(tr);
+        return;
+      }
+      for (const obj of objetos.slice().sort((a, b) => b.confianca - a.confianca)) {
+        tabelaHora.append(linhaObjeto(obj));
+      }
+    }
+
+    function mostrarQuadro(quadro, fixar) {
+      if (!quadro || !nomeSeguro(quadro.foto)) return;
+      const objetos = quadro.objetos || [];
+      quadroHora.src = "/fotos/" + quadro.foto;
+      quadroHora.alt = "Quadro das " + (quadro.hora || "");
+      document.getElementById("abrir-quadro").onclick = () => { abrirFoto(quadro.foto); };
+      preencherHora(objetos);
+      for (const botao of faixaTempo.querySelectorAll("button")) {
+        botao.setAttribute("aria-pressed", botao.dataset.foto === quadro.foto ? "true" : "false");
+      }
+      if (!fixar) return;
+      quadroFixo = quadro;
+      const resumo = resumoDe(objetos);
+      pintarChao(chaoVivo, objetos, resumo);
+      resumoMapa.textContent = "Quadro das " + (quadro.hora || "") + ". " + objetos.length + " objetos lidos no banco.";
+      resumoAnalise.textContent = resumoMapa.textContent;
+      botaoAoVivo.hidden = false;
+    }
+
+    function desenharFaixa(dados) {
+      pararReproducao();
+      quadrosFaixa = dados.quadros || [];
+      indiceFaixa = 0;
+      faixaTempo.replaceChildren();
+      const hora = dados.hora ? dados.hora + "h" : "esta hora";
+      if (!quadrosFaixa.length) {
+        faixaLegenda.textContent = "Nenhuma imagem PNG em " + hora + ".";
+        quadroHora.removeAttribute("src");
+        quadroHora.alt = "Sem imagem neste horário";
+        preencherHora([]);
+        return;
+      }
+      const origem = dados.origem === "espacial" ? "Cópia espacial" : "Índice do dia";
+      const extra = dados.recorte ? " As 48 primeiras." : "";
+      faixaLegenda.textContent = quadrosFaixa.length + " imagens das " + hora + ". " + origem + "." + extra;
+      quadrosFaixa.forEach((quadro, indice) => {
+        const botao = document.createElement("button");
+        botao.type = "button";
+        botao.dataset.foto = quadro.foto;
+        botao.setAttribute("aria-label", "Ver o quadro das " + quadro.hora);
+        const img = document.createElement("img");
+        img.src = "/fotos/" + quadro.foto;
+        img.alt = "";
+        botao.append(img);
+        botao.addEventListener("click", () => {
+          indiceFaixa = indice;
+          mostrarQuadro(quadro, true);
+        });
+        faixaTempo.append(botao);
+      });
+      mostrarQuadro(quadrosFaixa[0], false);
+    }
+
+    async function carregarFaixa(hora) {
+      try {
+        const endereco = hora ? "/linha-do-tempo?hora=" + encodeURIComponent(hora) : "/linha-do-tempo";
+        const resposta = await fetch(endereco);
+        if (!resposta.ok) return;
+        const dados = await resposta.json();
+        const chave = (dados.hora || "") + "|" + (dados.quadros || []).map((item) => item.foto + ":" + (item.objetos || []).length).join("|");
+        if (chave === faixaChave) return;
+        faixaChave = chave;
+        desenharFaixa(dados);
+      } catch (e) {
+        faixaLegenda.textContent = "A linha do tempo não respondeu.";
+      }
+    }
+
+    function horaInicial(dados) {
+      if (filtroHora) return filtroHora;
+      const eventos = (dados.eventos || []).filter((item) => nomeSeguro(item.foto) && item.foto.endsWith(".png"));
+      if (!eventos.length) return "";
+      return eventos[eventos.length - 1].hora_cheia || "";
+    }
+
+    function voltarAoVivo() {
+      entrarAoVivo();
+    }
+
+    async function lerIndicadores() {
+      try {
+        const resposta = await fetch("/indicadores");
+        ultimoIndicador = await resposta.json();
+        desenharIndicador();
+        carregarFaixa(horaInicial(ultimoIndicador));
+      } catch (e) {}
+    }
+
+    async function lerEstado() {
+      try {
+        const resposta = await fetch("/estado");
+        const estado = await resposta.json();
+        if (estado.erro) aviso.textContent = estado.erro;
+        else if (estado.carregando) aviso.textContent = "Carregando o modelo…";
+        if (estado.gravacao) gravacao.textContent = estado.gravacao;
+      } catch (e) {}
+    }
+
+    let faixasHora = [];
+    let faixasTempo = [];
+    for (const [chave, botao] of Object.entries(abas)) {
+      botao.addEventListener("click", () => escolherSerie(chave));
+    }
+    document.getElementById("limpar-filtro").addEventListener("click", () => {
+      filtroHora = "";
+      filtroInicio = "";
+      faixaChave = "";
+      voltarAoVivo();
+      desenharIndicador();
+      carregarFaixa("");
+    });
+    graficoHora.addEventListener("click", (evento) => {
+      const rect = graficoHora.getBoundingClientRect();
+      const x = (evento.clientX - rect.left) * (graficoHora.width / rect.width);
+      const faixa = faixasHora.find((item) => x >= item.x && x < item.x + item.w);
+      if (!faixa) return;
+      filtroHora = faixa.hora;
+      filtroInicio = "";
+      faixaChave = "";
+      desenharIndicador();
+      carregarFaixa(faixa.hora);
+    });
+    linhaTempo.addEventListener("click", (evento) => {
+      const rect = linhaTempo.getBoundingClientRect();
+      const escalaX = linhaTempo.width / rect.width;
+      const escalaY = linhaTempo.height / rect.height;
+      const x = (evento.clientX - rect.left) * escalaX;
+      const y = (evento.clientY - rect.top) * escalaY;
+      let perto = null;
+      let distancia = 18;
+      for (const faixa of faixasTempo) {
+        const d = Math.hypot(faixa.x - x, faixa.y - y);
+        if (d < distancia) {
+          distancia = d;
+          perto = faixa;
+        }
+      }
+      if (!perto || !ultimoIndicador) return;
+      const item = (ultimoIndicador.eventos || [])[perto.indice];
+      if (!item) return;
+      filtroInicio = item.inicio;
+      filtroHora = "";
+      faixaChave = "";
+      desenharIndicador();
+      carregarFaixa(item.hora_cheia || "").then(() => {
+        const quadro = quadrosFaixa.find((candidato) => candidato.foto === item.foto);
+        if (quadro) {
+          indiceFaixa = quadrosFaixa.indexOf(quadro);
+          mostrarQuadro(quadro, true);
+        }
+      });
+    });
+    function aplicarRegistros(oculto) {
+      document.body.classList.toggle("sem-registros", oculto);
+      botaoRegistros.setAttribute("aria-pressed", oculto ? "true" : "false");
+      botaoRegistros.textContent = oculto ? "Mostrar registros" : "Ocultar registros";
+    }
+    botaoRegistros.addEventListener("click", () => {
+      const oculto = botaoRegistros.getAttribute("aria-pressed") !== "true";
+      aplicarRegistros(oculto);
+      sessionStorage.setItem("vision-registros", oculto ? "oculto" : "visivel");
+    });
+    if (sessionStorage.getItem("vision-registros") === "oculto") aplicarRegistros(true);
+    botaoReproduzir.addEventListener("click", () => {
+      if (timerFaixa) {
+        pararReproducao();
+        return;
+      }
+      if (!quadrosFaixa.length) return;
+      botaoReproduzir.setAttribute("aria-pressed", "true");
+      botaoReproduzir.textContent = "Pausar";
+      timerFaixa = setInterval(() => {
+        indiceFaixa = (indiceFaixa + 1) % quadrosFaixa.length;
+        mostrarQuadro(quadrosFaixa[indiceFaixa], true);
+      }, 900);
+    });
+    botaoAoVivo.addEventListener("click", voltarAoVivo);
+    document.getElementById("vista-perspectiva").addEventListener("click", () => aplicarVista("perspectiva"));
+    document.getElementById("vista-cima").addEventListener("click", () => aplicarVista("cima"));
+    mapaCanvas.addEventListener("click", (evento) => clicarMais(evento, mapaCanvas, alvosMapa, "mapa"));
+    mapaCanvas.addEventListener("mousemove", (evento) => cursorAlvo(evento, mapaCanvas, alvosMapa));
+    canvas.addEventListener("click", (evento) => clicarMais(evento, canvas, alvosIda, "ida"));
+    canvas.addEventListener("mousemove", (evento) => cursorAlvo(evento, canvas, alvosIda));
+    canvasVolta.addEventListener("click", (evento) => clicarMais(evento, canvasVolta, alvosVolta, "volta"));
+    canvasVolta.addEventListener("mousemove", (evento) => cursorAlvo(evento, canvasVolta, alvosVolta));
+    function buscarModelo() {
+      let tentativas = 0;
+      const pedir = () => {
+        tentativas += 1;
+        fetch("/modelo").then((resposta) => resposta.ok ? resposta.json() : null).then((dados) => {
+          if (!dados || !dados.pronto || !dados.cenas || !dados.cenas.length) {
+            if (tentativas < 40) setTimeout(pedir, 1000);
+            return;
+          }
+          const cena = dados.cenas.find((item) => item.papel === "ida" && item.chao && item.chao.ruas && item.chao.ruas.length) || dados.cenas[0];
+          if (!cena.chao || !cena.chao.ruas || !cena.chao.ruas.length) {
+            if (tentativas < 40) setTimeout(pedir, 1000);
+            return;
+          }
+          placa = {
+            papel: cena.papel,
+            horizonte: Number(cena.horizonte) || 0.42,
+            chao: cena.chao
+          };
+          dizerVia();
+          if (cena.chao.vista === "planta") aplicarVista("cima");
+          else repintarMapa();
+        }).catch(() => {
+          if (tentativas < 40) setTimeout(pedir, 1000);
+        });
+      };
+      pedir();
+    }
+    desenharMapa3d({ mapa: chaoVivo });
+    buscarModelo();
+    desenharHora([]);
+    desenharTempo([]);
+    prepararFonte("ida");
+    prepararFonte("volta");
+    function segurarBarra() {
+      arrastandoLinha = true;
+      barraAte = performance.now() + 800;
+    }
+    function soltarLinha() {
+      arrastandoLinha = false;
+      barraAte = performance.now() + 400;
+      revisarBarra();
+    }
+    linhaUnica.addEventListener("pointerdown", segurarBarra);
+    linhaUnica.addEventListener("pointerup", soltarLinha);
+    linhaUnica.addEventListener("pointercancel", soltarLinha);
+    linhaUnica.addEventListener("input", () => {
+      segurarBarra();
+      revisarBarra();
+    });
+    linhaUnica.addEventListener("change", () => {
+      soltarLinha();
+    });
+    conectar();
+    lerVideos();
+    lerIndicadores();
+    setInterval(lerEstado, 2000);
+    setInterval(lerVideos, 5000);
+    setInterval(lerIndicadores, 5000);
+  </script>
+</body>
+</html>

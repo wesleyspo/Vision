@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vision — documentação</title>
+  <style>
+    :root {
+      --fundo: #f4f1ea;
+      --papel: #fffcf7;
+      --tinta: #1c1915;
+      --muted: #5c564c;
+      --linha: #ddd6c8;
+      --marca: #1f6b4a;
+      --marca-fraca: #e5f2eb;
+      --alerta: #8a4b12;
+      --alerta-fraca: #f8efe4;
+      --sombra: 0 1px 2px rgba(28, 25, 21, 0.06);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--fundo);
+      color: var(--tinta);
+      font: 18px/1.55 "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    }
+    header, main, footer { width: min(920px, calc(100% - 32px)); margin-inline: auto; }
+    header { padding: 28px 0 8px; }
+    .marca {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      align-items: end;
+      flex-wrap: wrap;
+    }
+    h1 { font-size: 2.1rem; line-height: 1.1; margin: 0 0 6px; letter-spacing: -0.03em; }
+    .olho { margin: 0; color: var(--muted); font-size: 1rem; }
+    .modos {
+      display: flex;
+      background: var(--papel);
+      border: 1px solid var(--linha);
+      border-radius: 999px;
+      padding: 4px;
+      box-shadow: var(--sombra);
+    }
+    .modos button {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font: 600 0.95rem/1 ui-sans-serif, system-ui, sans-serif;
+      padding: 8px 16px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .modos button[aria-pressed="true"] { background: var(--marca); color: white; }
+    main { padding-bottom: 64px; }
+    section {
+      background: var(--papel);
+      border: 1px solid var(--linha);
+      border-radius: 16px;
+      padding: 22px 24px;
+      margin-top: 16px;
+      box-shadow: var(--sombra);
+    }
+    h2 { font-size: 1.35rem; margin: 0 0 10px; letter-spacing: -0.02em; }
+    h3 { font-size: 1.05rem; margin: 18px 0 6px; }
+    p { margin: 0 0 10px; }
+    ul, ol { margin: 0 0 10px; padding-left: 1.2em; }
+    li + li { margin-top: 4px; }
+    a { color: var(--marca); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.92rem; font-family: ui-sans-serif, system-ui, sans-serif; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--linha); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; }
+    .selo {
+      display: inline-block;
+      background: var(--marca-fraca);
+      color: var(--marca);
+      font: 700 0.78rem/1 ui-sans-serif, system-ui, sans-serif;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 5px 8px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    .aviso {
+      background: var(--alerta-fraca);
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: var(--alerta);
+    }
+    code, .cmd {
+      font-family: ui-monospace, "Cascadia Code", monospace;
+      font-size: 0.86em;
+    }
+    .cmd {
+      display: block;
+      background: #221f1b;
+      color: #f4f1ea;
+      padding: 12px 14px;
+      border-radius: 10px;
+      overflow-x: auto;
+      margin: 8px 0 12px;
+    }
+    body[data-modo="funcional"] [data-visao="tecnica"] { display: none; }
+    body[data-modo="tecnica"] [data-visao="funcional"] { display: none; }
+    footer { color: var(--muted); font-size: 0.9rem; padding-bottom: 28px; }
+    @media (max-width: 640px) {
+      body { font-size: 16.5px; }
+      section { padding: 16px; }
+      table { display: block; overflow-x: auto; }
+    }
+  </style>
+</head>
+<body data-modo="funcional">
+  <script type="application/json" id="estado">
+    {
+      "fase": 2,
+      "estado": "atraso medido no localhost",
+      "proxima": 3,
+      "criterio_fase1": "contagem dentro de 5% da contagem manual",
+      "criterio_fase2": "vídeo anotado no navegador com atraso abaixo de 1 s",
+      "fase1": {"video": "diurno", "direita": 3, "esquerda": 2, "desvio": 0, "fps": 2.82, "tempo_real": false},
+      "fase2": {"transporte": "jpeg por websocket", "host": "127.0.0.1", "porta": 8765, "atraso_ms_min": 469, "atraso_ms_max": 513, "fps": 2.2},
+      "nao_medido": ["tempo real do detector", "gabarito noturno", "celular na rede", "câmera real", "TensorRT"]
+    }
+  </script>
+
+  <header>
+    <div class="marca">
+      <div>
+        <h1>Vision</h1>
+        <p class="olho">Estudo de ponto feito em casa, com a imagem que não sai do servidor.</p>
+      </div>
+      <div class="modos" role="group" aria-label="Tipo de documentação">
+        <button type="button" id="modo-funcional" aria-pressed="true">Funcional</button>
+        <button type="button" id="modo-tecnica" aria-pressed="false">Técnica</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section data-visao="ambos">
+      <span class="selo">Fase 2 medida no localhost · 11 nov 2026</span>
+      <h2>O que esta página cobre</h2>
+      <p data-visao="funcional">O sistema lê um vídeo de rua como se fosse uma câmera, conta quem cruza uma linha e mostra a cena no navegador, com o rosto visível, e uma faixa de recortes de cada pessoa. O mapa de baixo é uma cena 3D lida do quadro mais parado: as ruas que aparecem, a faixa de pedestres quando o chão é listrado e o farol quando há um semáforo. Quem caminha fica no passeio; carro e moto ficam na rua. Em cada imagem folgada, uma linha à esquerda diz o que foi visto e acompanha a altura da pessoa ou do veículo. Se a cena enche, cada um vira um ícone e o + abre o detalhe. O mapa fica no ângulo atual e também pode ser visto de cima. As câmeras se chamam Entrada e Saída. Quatro telas ficam em cima: a câmera, com a imagem contínua, e o mapeamento de cada uma. Uma linha do tempo move as quatro juntas e o mapa, que mostra a leitura desse instante. A curva que aparece é a da própria imagem. O mapa fica abaixo, com o título Mapeamento. A tabela começa pela data e hora do vídeo, que acompanha essa barra. O elemento traz o identificador. Entrada e saída são números de quantas vezes a pessoa passou. Escolher uma hora traz as fotos daquela hora, com os objetos que estavam na cena, e um botão percorre essas fotos. O registro das passagens pode ser escondido. Duas câmeras entram nesse mesmo mapa, uma em cada ponta, sem reconhecer a pessoa. Nessa prova a imagem chegou em cerca de meio segundo.</p>
+      <p data-visao="tecnica">A fase 0 cumpriu o relógio. A fase 1 cumpriu a contagem no diurno e não no noturno, porque o noturno não tem gabarito e isso não trava o produto. A fase 2 cumpriu o atraso no localhost: 469 a 513 ms. Desde 12 nov 2026 o painel escuta na rede da casa, no porto 8765. Em 12 nov 2026 a tela passou a ter Entrada e Saída, quatro quadros numa linha do tempo só, e o mapa com o título Mapeamento. A hora escolhida continua em <code>/linha-do-tempo</code>. A hora escolhida chama <code>/linha-do-tempo</code>. O PostGIS em <code>127.0.0.1:5434</code> devolve o PNG e o GeoJSON daquela hora, até 48 quadros. Se a cópia espacial não tiver a hora, o SQLite entrega o caminho e o servidor lê o selo cifrado do arquivo. A chave não vai ao navegador. Na manhã de 12 nov 2026, a hora 08 de São Paulo devolveu 48 imagens e 908 objetos.</p>
+      <div class="aviso">
+        A contagem do diurno vale para aquele arquivo, nesta máquina. O noturno foi processado e não foi conferido à mão. O painel em laço soma outra vez quando o arquivo recomeça. Evento, foto e vídeo dividem 100 GB. A câmera da casa começa a 4 m de altura, e esse número pode ser ajustado.
+      </div>
+    </section>
+
+    <section data-visao="ambos">
+      <h2>Evidência</h2>
+      <p data-visao="funcional">O relógio do vídeo acompanhou o relógio da parede. A diferença ficou em cerca de 1%. Cada arquivo recomeçou uma vez sem o tempo voltar para trás.</p>
+      <p data-visao="tecnica">Critério: carimbo estritamente crescente, span a até 10% da duração de parede, entrega de pelo menos 90% do fps da fonte, descarte do slot de no máximo 5%. Comando: <code>./tools/medir.sh medir ARQUIVO --segundos N</code>. ffmpeg 6.1.1-3ubuntu5+esm15, decodificação em software para RGB cru.</p>
+      <table>
+        <thead>
+          <tr>
+            <th>Vídeo</th>
+            <th>Quadro</th>
+            <th>Prova</th>
+            <th>Desvio</th>
+            <th>Taxa</th>
+            <th>Voltas</th>
+            <th>Descartes</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Diurno, cruzamento</td>
+            <td>3840×2160<br>29,97 fps</td>
+            <td>75,009 s<br>2200 quadros</td>
+            <td>0,98%</td>
+            <td>29,330 fps</td>
+            <td>1</td>
+            <td>fonte 3<br>slot 0</td>
+          </tr>
+          <tr>
+            <td>Noturno, cruzamento</td>
+            <td>2560×1440<br>59,94 fps</td>
+            <td>40,007 s<br>2338 quadros</td>
+            <td>1,13%</td>
+            <td>58,440 fps</td>
+            <td>1</td>
+            <td>fonte 2<br>slot 0</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>Nos primeiros 8 segundos, antes da volta, o diurno desviou 9,17% (27,346 fps) e o noturno 5,84% (56,566 fps). O atraso está na partida e na reabertura do ffmpeg, e some na corrida longa. Antes disso, um arquivo sintético de 320×180 a 20 fps, por 20 s, desviou 0,00% (20,050 fps, 401 quadros). Treze testes automáticos passaram.</p>
+      <p>Detalhe e origem dos clipes: <a href="evals/2026-11-11-fase0.md">avaliação</a> e <a href="VIDEOS.md">ficha dos vídeos</a>. Os mp4 não entram no git.</p>
+    </section>
+
+    <section data-visao="funcional">
+      <h2>Para que serve</h2>
+      <p>O dono pensa em abrir uma loja de salgados e quer saber quem passa na rua em frente de casa: quantas pessoas, em que hora, se vão sozinhas ou em grupo, e se aquele movimento combina com o horário de quem compraria salgado.</p>
+      <p>As câmeras ficam na casa, apontadas para a rua. Nesta etapa ainda não há câmera ligada. O desenvolvimento usa dois vídeos de cruzamento, um de dia e um de noite, ambos filmados de cima.</p>
+      <p>Nada disso reconhece a pessoa. O plano é borrar o rosto antes de guardar ou mostrar qualquer imagem, e classificar só por categoria: adulto ou criança, sozinho ou acompanhado. Sexo e idade, quando existirem, serão estimativas com a margem de erro à vista.</p>
+      <h3>O que já dá para afirmar</h3>
+      <ul>
+        <li>Um arquivo de vídeo corre em laço, no ritmo dele, como se a câmera estivesse ao vivo.</li>
+        <li>No diurno, a linha no meio da faixa contou 3 pessoas para a direita e 2 para a esquerda, igual à contagem feita à mão.</li>
+        <li>Essa contagem não acompanhou o relógio da câmera: o computador processou o minuto de vídeo em bem mais tempo. Serve para estudar o arquivo, ainda não para acompanhar a rua ao vivo sem perder quadros.</li>
+        <li>O rosto fica visível no vídeo ao vivo, no recorte e na gravação nova, para reconhecer quem entra e quem sai. O painel escuta na rede da casa.</li>
+        <li>Cada passagem pode ter uma foto já borrada, em PNG. Os dados dos objetos ficam cifrados dentro dela. A linha do tempo da hora lê esses objetos no banco e mostra a foto na tela.</li>
+        <li>O mapa separa mar, passeio e rua, em perspectiva ou visto de cima. A imagem ao vivo marca cada objeto com uma linha à esquerda, ou com um ícone e o + quando a cena enche, sem desenhar um retângulo.</li>
+        <li>Pessoas próximas, no mesmo sentido, por alguns segundos, formam um grupo. A nota de possível cliente de salgados é uma hipótese, calculada de novo se o arquivo de regras mudar.</li>
+      </ul>
+      <h3>O que ainda não existe</h3>
+      <ul>
+        <li>Um detector de rosto. O mosaico cobre o topo da caixa, não o rosto encontrado. Numa foto de cima a pessoa ainda aparece.</li>
+        <li>Sexo e idade medidos. Onde isso aparecer, está escrito “indefinido”, e o gráfico não usa esses eixos.</li>
+        <li>Uma câmera da casa ligada. A rede foi procurada e nenhum stream respondeu.</li>
+      </ul>
+      <h3>Como ler o resultado</h3>
+      <p>O teste diurno diz quantas pessoas cruzaram aquela linha nesse arquivo, neste computador. Não diz quantas pessoas passam na rua do dono, nem se o ponto presta para a loja. O vídeo noturno foi processado, mas a contagem de veículos ainda não foi conferida à mão. O painel mostra o que o sistema está vendo agora; o número de atraso, em milissegundos, é o que diz se a imagem está atrasada demais para acompanhar a rua.</p>
+    </section>
+
+    <section data-visao="tecnica">
+      <h2>Contrato do quadro</h2>
+      <p>Todo consumidor recebe a mesma coisa: imagem RGB em bytes (<code>largura × altura × 3</code>), carimbo monotônico em segundos e o nome da câmera. A unidade do dado de passagem é o cruzamento, com a trajetória que o grupo lê. Nada vai para disco, painel, gravação ou log sem anonimização. Foto e vídeo gravados são o quadro já borrado.</p>
+      <p>O arquivo reabre no fim e o carimbo continua. Se a leitura atrasar mais de um período, o quadro é descartado. Entre a fonte e o consumidor há um lugar só: o quadro novo substitui o que ninguém leu.</p>
+      <h3>Onde está o código</h3>
+      <table>
+        <thead><tr><th>Peça</th><th>Arquivo</th></tr></thead>
+        <tbody>
+          <tr><td>Quadro</td><td><code>src/vision/quadro.py</code></td></tr>
+          <tr><td>Fonte em laço</td><td><code>src/vision/sources/arquivo.py</code></td></tr>
+          <tr><td>ffmpeg</td><td><code>src/vision/sources/ffmpeg.py</code></td></tr>
+          <tr><td>Slot de um quadro</td><td><code>src/vision/slot.py</code></td></tr>
+          <tr><td>Medição e critério</td><td><code>src/vision/medir.py</code></td></tr>
+          <tr><td>Comando</td><td><code>./tools/medir.sh medir ARQUIVO --segundos 20 --camera rua</code></td></tr>
+          <tr><td>Testes</td><td><code>tests/test_fase0.py</code> e <code>tests/test_fase1.py</code></td></tr>
+          <tr><td>Contagem</td><td><code>./tools/contar.sh VIDEO --cena config/cenas/diurno.yaml</code></td></tr>
+          <tr><td>Borrão da cabeça</td><td><code>src/vision/privacy/cabeca.py</code></td></tr>
+          <tr><td>Eventos</td><td><code>src/vision/storage/registro.py</code></td></tr>
+          <tr><td>Painel</td><td><code>./tools/painel.sh VIDEO --cena config/cenas/diurno.yaml</code></td></tr>
+        </tbody>
+      </table>
+      <h3>Repetir a medição</h3>
+      <pre class="cmd">./tools/medir.sh medir data/videos/diurno-pexels-39561043.mp4 --segundos 75 --camera dia
+./tools/contar.sh data/videos/diurno-pexels-39561043.mp4 --cena config/cenas/diurno.yaml
+./tools/painel.sh data/videos/diurno-pexels-39561043.mp4 --cena config/cenas/diurno.yaml</pre>
+      <h3>Painel e banco</h3>
+      <p>O processo ao vivo publica o quadro mais recente num slot, detecta, rastreia, borra e só então codifica um JPEG de no máximo 960 px. A mensagem do WebSocket <code>/ao-vivo</code> leva esse JPEG e as caixas em pixels desse JPEG, com o mesmo carimbo. Com as duas câmeras, cada uma leva as próprias caixas. A página desenha uma linha à esquerda da caixa, da altura dela, com o nome e a confiança, quando os objetos não se atropelam. Com seis ou mais, ou com caixas sobrepostas, desenha um ícone em cada um e o + abre o detalhe. Não desenha o retângulo. O chão do mapa é uma planta 3D do quadro mais parado: ruas, faixa e farol. Em perspectiva o farol tem altura; de cima, a mesma planta. Pessoa no passeio, carro e moto na rua, barco no mar. Pessoa, animal e veículo têm avatar próprio; o poste e a câmera de cada ponta também. O atraso mostrado é o relógio do navegador menos o instante de captura convertido para tempo de parede. Quem abre <code>/estado</code> vê o último <code>atraso_ms</code> devolvido pela página.</p>
+      <p>Cada cruzamento vira uma linha em <code>data/db/vision.sqlite</code>, em UTC. A coluna <code>foto</code> guarda o caminho do PNG, não a imagem. O GeoJSON daquele instante também vai para o PostgreSQL deste projeto, em <code>127.0.0.1:5434</code>, com PostGIS. Sexo e faixa etária nascem <code>indefinido</code>. Grupo, velocidade e a nota do perfil entram quando existem. A tela converte a hora para <code>America/Sao_Paulo</code> e avisa que a nota é hipótese. O PostgreSQL que já escutava nas portas 5432 e 5433 não recebe esses eventos.</p>
+      <p>Dependências: a fonte destrava a detecção; a detecção destrava o rastreio e a linha; a linha destrava o painel e o registro; o borrão bloqueia qualquer imagem que saia. Atributos de sexo e idade não começam sem licença e medição. A câmera real espera um stream que responda.</p>
+      <h3>Infraestrutura medida</h3>
+      <p>Ubuntu 24.04.2, Xeon E5-2695 v4 (18 núcleos, AVX2, sem AVX-512), 125 GiB de RAM, RTX 3050 de 6 GiB e 70 W, CUDA 12.9. Disco com 1,6 T livres na coleta. TensorRT ausente. Docker sem runtime NVIDIA. Ollama escuta na porta 11434 e pode disputar a placa. O usuário disse que a máquina fica ligada 24 horas; isso não foi medido.</p>
+      <p>O ffmpeg do Ubuntu foi compilado com <code>--enable-gpl</code> e libx264. O repositório chama o binário instalado e não o distribui. A leitura do quadro continua nesse ffmpeg. O ambiente da fase 1, feito com <code>uv</code>, traz PyTorch 2.13 com CUDA 12.9, RF-DETR 1.12 e o pacote <code>trackers</code> 2.7. Esses pacotes puxam supervision, que depende do PyAV, e o OpenCV. O código daqui não usa nenhum dos dois para decodificar.</p>
+      <h3>O que a licença e o hardware ainda impedem</h3>
+      <ul>
+        <li>Pesos do MiVOLO e do RT-DETRv4 sem licença lida. O detector adotado é o RF-DETR Small, Apache 2.0.</li>
+        <li>Ultralytics YOLO (AGPL) e RF-DETR Atto, Femto, Pico, XL e 2XL (licença paga) ficam de fora.</li>
+        <li>6 GiB e 70 W. No vídeo diurno em 4K, com recortes, o Small fez 2,82 fps. O arquivo tem 29,97 fps. Tempo real ainda não foi alcançado. TensorRT continua ausente.</li>
+      </ul>
+    </section>
+
+    <section data-visao="ambos">
+      <h2>Em seguida</h2>
+      <p data-visao="funcional">O painel mostra o mesmo calçadão nos dois sentidos, com a rua ao lado do passeio, a tabela dos objetos e as fotos da hora escolhida. O registro pode sair da tela. O que falta para fechar é uma conferência de verdade do rosto borrado, sexo e idade com a margem de erro, e uma câmera que fique um dia inteiro no ar. No computador de desenvolvimento o atraso ficou abaixo de 1 segundo.</p>
+      <p data-visao="tecnica">Gravação, indicadores e a faixa de PNGs da hora estão no código e foram exercidos em 12 nov 2026. MVTracker e WILDTRACK continuam de fora: o primeiro pede câmeras calibradas e profundidade, e o arquivo de licença do repositório não estava disponível; o segundo é um conjunto de pessoas reais com toolkit GPL-3.0. Nenhum dos dois substitui a consulta que o PostGIS já faz. O critério de rosto nítido continua aberto. Evidência: <a href="evals/2026-11-12-mapa.md">mapa</a> e <a href="evals/2026-11-11-fase2.md">atraso</a>. Estado curto: <a href="AGORA.md">AGORA.md</a>.</p>
+    </section>
+  </main>
+
+  <footer>
+    Vision · documentação local · os dois modos estão nesta página.
+  </footer>
+
+  <script>
+    const corpo = document.body;
+    const botoes = {
+      funcional: document.getElementById("modo-funcional"),
+      tecnica: document.getElementById("modo-tecnica")
+    };
+    function aplicar(modo) {
+      corpo.dataset.modo = modo;
+      botoes.funcional.setAttribute("aria-pressed", modo === "funcional");
+      botoes.tecnica.setAttribute("aria-pressed", modo === "tecnica");
+      try { localStorage.setItem("vision-doc-modo", modo); } catch (e) {}
+    }
+    botoes.funcional.addEventListener("click", () => aplicar("funcional"));
+    botoes.tecnica.addEventListener("click", () => aplicar("tecnica"));
+    let guardado = null;
+    try { guardado = localStorage.getItem("vision-doc-modo"); } catch (e) {}
+    if (guardado === "tecnica" || guardado === "funcional") aplicar(guardado);
+  </script>
+</body>
+</html>
