@@ -1,0 +1,21 @@
+# Hipótese de possível cliente de salgados. Não é uma venda.
+# Trocar este arquivo recalcula a nota sem ler o vídeo de novo.
+nome: salgados
+rotulo: Hipótese de possível cliente de salgados. Não é uma venda.
+limiar_lento: 0.6
+limiar_parada: 0.15
+fluxo_cheio: 8
+nota_minima: 0.55
+horarios:
+  - inicio: "11:00"
+    fim: "14:30"
+    peso: 1
+  - inicio: "16:00"
+    fim: "20:00"
+    peso: 1
+pesos:
+  pedestre: 0.25
+  passo_lento: 0.20
+  horario: 0.25
+  parada: 0.20
+  fluxo: 0.10

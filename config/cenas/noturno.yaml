@@ -1,0 +1,21 @@
+# Cruzamento visto de cima, noite. A linha corta a via que entra pela esquerda.
+# A e B vão de cima para baixo; positivo é a esquerda da imagem.
+camera: rua
+altura_m: 4
+ajuste: automatico
+modelo: small
+limiar: 0.25
+limiar_trilha: 0.4
+limiar_nms: 0.5
+lado_recorte: 960
+passo_recorte: 720
+lote: 4
+ancora: centro
+margem: 16
+linhas:
+  - nome: via
+    a: [0.22, 0.47]
+    b: [0.22, 0.78]
+    classes: [carro, moto, onibus, caminhao, bicicleta]
+    sentido_positivo: esquerda
+    sentido_negativo: direita

@@ -1,0 +1,31 @@
+# Cruzamento visto de cima, dia. Coordenadas normalizadas, de 0 a 1.
+# A linha corta a faixa de pedestres no meio. O sentido positivo fica à
+# esquerda de quem olha de A para B (de cima para baixo na imagem).
+camera: rua
+altura_m: 4
+ajuste: automatico
+modelo: small
+limiar: 0.25
+limiar_trilha: 0.4
+limiar_nms: 0.5
+lado_recorte: 960
+passo_recorte: 720
+lote: 4
+ancora: centro
+margem: 16
+linhas:
+  - nome: faixa
+    a: [0.50, 0.34]
+    b: [0.50, 0.74]
+    classes: [pessoa]
+    sentido_positivo: esquerda
+    sentido_negativo: direita
+gabarito:
+  - linha: faixa
+    classe: pessoa
+    direcao: direita
+    total: 3
+  - linha: faixa
+    classe: pessoa
+    direcao: esquerda
+    total: 2

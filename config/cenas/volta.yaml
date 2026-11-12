@@ -1,0 +1,21 @@
+# O mesmo calçadão, câmera volta. Palmeiras à esquerda, mar e postes à direita.
+camera: volta
+papel: volta
+altura_m: 4
+ajuste: automatico
+modelo: small
+limiar: 0.3
+limiar_trilha: 0.4
+limiar_nms: 0.5
+lado_recorte: 960
+passo_recorte: 720
+lote: 4
+ancora: base
+margem: 16
+linhas:
+  - nome: calcadao
+    a: [0.18, 0.58]
+    b: [0.82, 0.58]
+    classes: [pessoa]
+    sentido_positivo: volta
+    sentido_negativo: ida

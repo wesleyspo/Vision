@@ -1,0 +1,41 @@
+[project]
+name = "vision"
+version = "0.0.1"
+description = "Visão computacional local para estudo de ponto"
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "Apache-2.0" }
+dependencies = [
+    "pyyaml",
+    "numpy",
+    "rfdetr",
+    "trackers",
+    "torch",
+    "torchvision",
+    "websockets>=17.4",
+    "pillow>=13.0.0",
+    "cryptography>=50.0.2",
+    "pg8000>=1.31.6",
+]
+
+[project.scripts]
+vision = "vision.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu129" }]
+torchvision = [{ index = "pytorch-cu129" }]
+
+[[tool.uv.index]]
+name = "pytorch-cu129"
+url = "https://download.pytorch.org/whl/cu129"
+explicit = true
+
+[tool.hatch.build.targets.wheel]
+only-include = ["src/vision"]
+
+[tool.hatch.build.targets.wheel.sources]
+"src" = ""

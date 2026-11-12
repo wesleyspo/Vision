@@ -1,0 +1,22 @@
+# Configuração local da aplicação. Sem senhas.
+camera: rua
+medicao_segundos: 20
+painel_host: 0.0.0.0
+painel_porta: 8765
+painel_largura: 960
+painel_fps_rastreador: 5
+banco: data/db/vision.sqlite
+fuso: America/Sao_Paulo
+# 100 GB para evento, foto e vídeo juntos. 100 × 1024³.
+cota_bytes: 107374182400
+dados: data
+segmento_segundos: 30
+gravacao_fps: 5
+perfil: config/perfis/salgados.yaml
+grupos: config/grupos.yaml
+gpu: dedicada
+# Cópia espacial deste projeto. A senha fica em data/db/pg/senha. Não usa 5432 nem 5433.
+espacial_host: 127.0.0.1
+espacial_porta: 5434
+espacial_base: vision
+espacial_usuario: vision

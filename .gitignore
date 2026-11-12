@@ -1,0 +1,31 @@
+# Conteúdo de dados fora do git. A árvore vazia permanece.
+data/**
+!data/**/
+!data/**/.gitkeep
+.env
+.env.*
+!.env.example
+
+# Pesos e motores de inferência
+*.pt
+*.pth
+*.onnx
+*.engine
+*.trt
+*.safetensors
+*.weights
+*.vraw
+
+# Ambientes e caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.cache/
+*.egg-info/
+node_modules/
+dist/
+build/

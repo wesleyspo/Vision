@@ -1,0 +1,7 @@
+# Pessoas juntas. Distância em metros quando a imagem já tem escala;
+# sem escala, vale a distância em pixels.
+distancia_m: 1.2
+distancia_px: 120
+angulo_graus: 35
+velocidade_relativa: 0.45
+segundos: 2
