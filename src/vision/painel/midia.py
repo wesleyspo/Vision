@@ -51,6 +51,15 @@ def listar_videos(pasta: Path) -> list[dict[str, object]]:
     return lista
 
 
+def limitar_faixa(inicio: int, fim: int, tamanho: int, maximo: int = 8 * 1024 * 1024) -> tuple[int, int]:
+    """Corta um intervalo para caber na memória. O cliente pede o próximo pedaço."""
+    if maximo < 1:
+        raise ValueError("faixa máxima tem de ser positiva")
+    if inicio < 0 or fim <= inicio:
+        raise ValueError("faixa inválida")
+    return inicio, min(fim, tamanho, inicio + maximo)
+
+
 def ler_faixa(caminho: Path, intervalo: tuple[int, int] | None) -> tuple[int, int, int, bytes]:
     """Lê só o intervalo pedido. Sem intervalo, lê o arquivo inteiro."""
     tamanho = caminho.stat().st_size

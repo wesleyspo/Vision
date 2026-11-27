@@ -15,7 +15,7 @@ RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "src"))
 
 from vision.painel.estado import EstadoPainel  # noqa: E402
-from vision.painel.midia import abrir_seguro, recorte  # noqa: E402
+from vision.painel.midia import abrir_seguro, limitar_faixa, recorte  # noqa: E402
 from vision.painel.servir import Midia, Servico  # noqa: E402
 from vision.privacy.cabeca import borrar_cabecas  # noqa: E402
 from vision.detection.tipos import Caixa  # noqa: E402
@@ -206,6 +206,9 @@ class TestEntrega(unittest.TestCase):
     def test_recorte_e_caminho(self) -> None:
         self.assertEqual(recorte(16, "bytes=0-3"), (0, 4))
         self.assertIsNone(recorte(16, None))
+        self.assertEqual(limitar_faixa(0, 100, 100, 8), (0, 8))
+        self.assertEqual(limitar_faixa(10, 20, 100, 8), (10, 18))
+        self.assertEqual(limitar_faixa(90, 100, 100, 8), (90, 98))
         with tempfile.TemporaryDirectory() as pasta:
             raiz = Path(pasta)
             arquivo = raiz / "rua" / "a.mp4"

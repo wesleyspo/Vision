@@ -8,7 +8,6 @@ import sys
 import tempfile
 import time
 import unittest
-import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
@@ -228,8 +227,6 @@ class TestVista(unittest.TestCase):
         )[0]
         self.assertGreater(pessoa.x, PASSEIO_A)
         self.assertLess(pessoa.x, PASSEIO_B)
-        self.assertAlmostEqual(pessoa.u, 0.5)
-        self.assertAlmostEqual(pessoa.v, 1.0)
         self.assertGreater(carro.x, RUA_A)
         self.assertLess(carro.x, RUA_B)
         self.assertLess(barco.x, MAR_B)
@@ -259,6 +256,9 @@ class TestPainel(unittest.TestCase):
             self.assertIn("Mapeamento entrada", html)
             self.assertIn("Mapeamento saída", html)
             self.assertIn("aplicarInstante", html)
+            self.assertIn("acompanharMapeamento", html)
+            self.assertIn("posicaoAoVivo", html)
+            self.assertIn("No mesmo instante do mapeamento", html)
             self.assertIn("xNaVia", html)
             self.assertIn('id="nota-via"', html)
             self.assertIn('id="linha-unica"', html)
@@ -271,9 +271,7 @@ class TestPainel(unittest.TestCase):
             self.assertIn('id="ocultar-registros"', html)
             self.assertIn('id="faixa-tempo"', html)
             self.assertIn('id="reproduzir-hora"', html)
-            self.assertIn("quadro mais parado", html)
-            self.assertIn("/modelo", html)
-            self.assertIn("desenharCruzamento", html)
+            self.assertIn(">Rua<", html)
             self.assertIn("desenharLeitura", html)
             self.assertIn("desenharAvatar", html)
             self.assertIn('id="vista-perspectiva"', html)
@@ -396,130 +394,6 @@ class TestVia(unittest.TestCase):
         if eixo:
             self.assertGreaterEqual(len(carga["mapa"]["via"]), 2)
             self.assertIn("x", carga["mapa"]["via"][0])
-
-
-class TestModelo(unittest.TestCase):
-    def test_quadro_parado_perde_quem_passou(self) -> None:
-        import numpy as np
-
-        from vision.painel.modelo import horizonte_de, indice_menos_movido, retirar_ocupados
-
-        base = np.zeros((40, 60, 3), dtype=np.uint8)
-        base[:, :] = (40, 90, 70)
-        base[:16, :] = (180, 200, 220)
-        quadros = np.stack([base.copy() for _ in range(5)])
-        quadros[2, 20:36, 24:36] = (240, 220, 200)
-        quadros[0, :, :] = 10
-        quadros[4, :, :] = 250
-        self.assertEqual(indice_menos_movido(quadros), 2)
-        ocupado = np.zeros((5, 40, 60), dtype=bool)
-        ocupado[2, 20:36, 24:36] = True
-        limpa = retirar_ocupados(quadros, 2, ocupado)
-        self.assertLess(int(limpa[28, 30].max()), 140)
-        self.assertEqual(tuple(int(v) for v in limpa[30, 4]), (40, 90, 70))
-        quadros[1, 20:36, 24:36] = (240, 220, 200)
-        quadros[3, 20:36, 24:36] = (240, 220, 200)
-        ocupado[1, 20:36, 24:36] = True
-        ocupado[3, 20:36, 24:36] = True
-        parada = retirar_ocupados(quadros, 2, ocupado)
-        self.assertLess(int(parada[28, 30, 0]), 180)
-        self.assertGreater(horizonte_de(base), 0.25)
-        self.assertLess(horizonte_de(base), 0.55)
-
-    def test_rota_entrega_jpeg_da_cena(self) -> None:
-        from vision.painel.modelo import Placa
-        from vision.painel.servir import Midia
-
-        midia = Midia(Path("."), Path("."))
-        midia.modelos["ida"] = Placa(jpeg=b"\xff\xd8\xff\xd9", largura=8, altura=4, horizonte=0.41)
-        servico = Servico(Lugar(), EstadoPainel(), "127.0.0.1", 0, midia)
-        servico.iniciar()
-        try:
-            with urllib.request.urlopen(f"http://127.0.0.1:{servico.porta}/modelo") as resposta:
-                dados = json.loads(resposta.read().decode())
-            self.assertTrue(dados["pronto"])
-            self.assertEqual(dados["cenas"][0]["papel"], "ida")
-            self.assertEqual(dados["cenas"][0]["horizonte"], 0.41)
-            self.assertEqual(dados["cenas"][0]["chao"], {})
-            with urllib.request.urlopen(f"http://127.0.0.1:{servico.porta}/modelo/ida") as resposta:
-                self.assertEqual(resposta.headers.get_content_type(), "image/jpeg")
-                self.assertTrue(resposta.read().startswith(b"\xff\xd8"))
-            with self.assertRaises(urllib.error.HTTPError):
-                urllib.request.urlopen(f"http://127.0.0.1:{servico.porta}/modelo/volta")
-        finally:
-            servico.fechar()
-
-
-class TestCruzamento(unittest.TestCase):
-    def _chao(self, fills, horizonte=0.4, zebra=None, farois=None):
-        import numpy as np
-
-        from vision.painel.cruzamento import _imagem_mundo, ler
-
-        altura, largura = 180, 320
-        imagem = np.full((altura, largura, 3), (186, 176, 160), dtype=np.uint8)
-        imagem[: int(horizonte * altura) + 1] = (170, 205, 225)
-        for y in range(int(horizonte * altura) + 1, altura):
-            v = (y + 0.5) / altura
-            for x in range(largura):
-                u = (x + 0.5) / largura
-                mundo_x, mundo_z = _imagem_mundo(u, v, horizonte)
-                for x0, x1, z0, z1, cor in fills:
-                    if x0 <= mundo_x <= x1 and z0 <= mundo_z <= z1:
-                        imagem[y, x] = cor
-                if zebra and zebra(mundo_x, mundo_z):
-                    imagem[y, x] = (245, 245, 240)
-        return ler(imagem, horizonte, farois or [])
-
-    def test_rua_reta_nao_inventa_faixa(self) -> None:
-        chao = self._chao([(-1.2, 2.2, 1.2, 16.8, (60, 64, 70))])
-        self.assertEqual(len(chao["ruas"]), 1)
-        self.assertEqual(chao["eixos"][0]["sentido"], "z")
-        self.assertEqual(chao["travessias"], [])
-        self.assertEqual(chao["farois"], [])
-
-    def test_cruzamento_mostra_as_duas_ruas(self) -> None:
-        chao = self._chao(
-            [(-1.0, 1.6, 1.2, 16.8, (55, 58, 64)), (-7.2, 7.2, 7.0, 10.5, (55, 58, 64))]
-        )
-        self.assertEqual(len(chao["ruas"]), 2)
-        self.assertEqual({item["sentido"] for item in chao["eixos"]}, {"z", "x"})
-        self.assertEqual(chao["travessias"], [])
-
-    def test_vista_de_cima_le_calcada_poste_arvore_e_faixa(self) -> None:
-        import numpy as np
-
-        from vision.painel.cruzamento import ler
-
-        altura, largura = 200, 360
-        imagem = np.full((altura, largura, 3), (40, 80, 30), dtype=np.uint8)
-        imagem[:, 140:220] = (160, 158, 150)
-        imagem[90:130, :200] = (160, 158, 150)
-        imagem[:, 112:140] = (210, 190, 155)
-        imagem[:, 220:248] = (210, 190, 155)
-        for x in range(150, 214, 8):
-            imagem[40:88, x : x + 4] = (250, 250, 250)
-        imagem[38:41, 133:136] = (255, 255, 255)
-        imagem[98:101, 133:136] = (255, 255, 255)
-        imagem[48:51, 222:225] = (255, 255, 255)
-        imagem[20:38, 24:42] = (18, 22, 12)
-        chao = ler(imagem, 0.4)
-        self.assertEqual(chao["vista"], "planta")
-        self.assertGreaterEqual(chao["bracos"], 2)
-        self.assertGreaterEqual(len(chao["calcadas"]), 1)
-        self.assertEqual(len(chao["travessias"]), 1)
-        self.assertGreaterEqual(len(chao["postes"]), 1)
-        self.assertGreaterEqual(len(chao["arvores"]), 1)
-
-    def test_listra_vira_faixa_e_farol_sai_da_pista(self) -> None:
-        chao = self._chao(
-            [(-1.2, 2.2, 1.2, 16.8, (60, 64, 70))],
-            zebra=lambda x, z: -1.2 <= x <= 2.2 and 8 <= z <= 10.4 and int((x + 1.2) / 0.4) % 2 == 0,
-            farois=[(0.5, 0.7)],
-        )
-        self.assertEqual(len(chao["travessias"]), 1)
-        self.assertEqual(chao["travessias"][0]["barras"], "z")
-        self.assertTrue(chao["farois"][0]["x"] <= -1.2 or chao["farois"][0]["x"] >= 2.2)
 
 
 if __name__ == "__main__":

@@ -74,10 +74,11 @@ Contar quem cruza uma linha, sem painel:
 
 Nesta ordem, o que ainda trava o produto. Sem reabrir o que já foi medido.
 
-1. **Alinhar câmera e mapeamento no mesmo segundo.** A barra e a leitura ainda podem divergir alguns segundos (o arquivo de 10 min tem quadro-chave espaçado e o índice do MP4 no fim).
-2. **Sexo e idade**, só com peso de licença permissiva e medição no vídeo desta máquina. Até lá o campo fica `indefinido` e o gráfico não ganha esses eixos.
-3. **Câmera real** quando um stream aparecer na rede da casa. A varredura de 12 nov 2026 não achou porta 554, 8554 nem ONVIF.
-4. **Empacote** depois que as fases 0 a 5 estiverem medidas. Sem sexo e idade medidos, a fase 7 não começa.
+1. **Sexo e idade**, só com peso de licença permissiva e medição no vídeo desta máquina. Até lá o campo fica `indefinido` e o gráfico não ganha esses eixos.
+2. **Câmera real** quando um stream aparecer na rede da casa. A varredura de 12 nov 2026 não achou porta 554, 8554 nem ONVIF.
+3. **Empacote** depois que as fases 0 a 5 estiverem medidas. Sem sexo e idade medidos, a fase 7 não começa.
+
+A câmera e o mapeamento já buscam o mesmo segundo: o vídeo espera a primeira leitura e vai até `posicao`.
 
 Fora desta lista, de propósito: TensorRT, atraso no celular, gabarito noturno, MediaMTX, NVENC, MiVOLO, reconhecimento facial por modelo, varredura fora da rede da casa.
 

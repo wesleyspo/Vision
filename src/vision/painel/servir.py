@@ -10,7 +10,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote
 
 from vision.painel.estado import EstadoPainel
-from vision.painel.midia import abrir_seguro, ler_faixa, listar_videos, recorte
+from vision.painel.midia import abrir_seguro, ler_faixa, limitar_faixa, listar_videos, recorte
 from vision.painel.vista import Vista, mensagem
 from vision.painel.rede import normalizar_host
 from vision.scoring.indicadores import vazio
@@ -36,42 +36,15 @@ class Midia:
         self.linha_tempo = linha_tempo
         self.fontes = {papel: caminho for papel, caminho in (fontes or {}).items() if papel in {"ida", "volta"}}
         self._medidas: dict[str, tuple[float, float]] = {}
-        self.modelos: dict[str, object] = {}
-        self._amostras: dict[str, object] = {}
-        self._modelo_thread: threading.Thread | None = None
-
-    def preparar_amostras(self) -> None:
-        if not self.fontes or self._modelo_thread is not None:
-            return
-
-        def trabalho() -> None:
-            from vision.painel.modelo import ler_amostras
-
-            for papel, caminho in self.fontes.items():
-                try:
-                    self._amostras[papel] = ler_amostras(caminho, 20, 1280)
-                except (OSError, ValueError, RuntimeError) as erro:
-                    print(f"modelo {papel} recusado: {erro}", flush=True)
-
-        self._modelo_thread = threading.Thread(target=trabalho, name="modelo", daemon=True)
-        self._modelo_thread.start()
-
-    def concluir_modelos(self, detector: object) -> None:
-        if self._modelo_thread is not None:
-            self._modelo_thread.join(timeout=180)
-        from vision.painel.modelo import caixas_de, de_quadros
-
-        for papel, quadros in list(self._amostras.items()):
-            if papel in self.modelos:
-                continue
-            try:
-                self.modelos[papel] = de_quadros(quadros, lambda imagem, det=detector: caixas_de(det, imagem))
-                print(f"modelo {papel} pronto", flush=True)
-            except (OSError, ValueError, RuntimeError) as erro:
-                print(f"modelo {papel} recusado: {erro}", flush=True)
 
 
-def _resposta(status: int, body: bytes, content_type: str, extra: tuple[tuple[str, str], ...] = ()) -> object:
+def _resposta(
+    status: int,
+    body: bytes,
+    content_type: str,
+    extra: tuple[tuple[str, str], ...] = (),
+    cache: str = "no-store",
+) -> object:
     from websockets.datastructures import Headers
     from websockets.http11 import Response
 
@@ -82,7 +55,7 @@ def _resposta(status: int, body: bytes, content_type: str, extra: tuple[tuple[st
             ("Connection", "close"),
             ("Content-Length", str(len(body))),
             ("Content-Type", content_type),
-            ("Cache-Control", "no-store"),
+            ("Cache-Control", cache),
             *extra,
         ]
     )
@@ -170,14 +143,6 @@ class Servico:
             resposta = conexao.respond(200, json.dumps(self.estado.como_dict(), ensure_ascii=False))
             resposta.headers["Content-Type"] = "application/json"
             return resposta
-        if caminho == "/modelo":
-            return _resposta(
-                200,
-                json.dumps(self._ficha_modelo(), ensure_ascii=False).encode(),
-                "application/json; charset=utf-8",
-            )
-        if caminho.startswith("/modelo/"):
-            return self._modelo(caminho[len("/modelo/") :])
         if caminho == "/fontes":
             return _resposta(
                 200,
@@ -236,33 +201,6 @@ class Servico:
             return _resposta(404, "não encontrado".encode(), "text/plain; charset=utf-8")
         return self._entregar(caminho, pedido)
 
-    def _ficha_modelo(self) -> dict[str, object]:
-        if self.midia is None:
-            return {"pronto": False, "cenas": []}
-        cenas = []
-        for papel in ("ida", "volta"):
-            placa = self.midia.modelos.get(papel)
-            if placa is None:
-                continue
-            cenas.append(
-                {
-                    "papel": papel,
-                    "horizonte": round(float(placa.horizonte), 3),
-                    "largura": int(placa.largura),
-                    "altura": int(placa.altura),
-                    "chao": placa.chao or {},
-                }
-            )
-        return {"pronto": bool(cenas), "cenas": cenas}
-
-    def _modelo(self, papel: str) -> object:
-        if self.midia is None or papel not in {"ida", "volta"}:
-            return _resposta(404, "não encontrado".encode(), "text/plain; charset=utf-8")
-        placa = self.midia.modelos.get(papel)
-        if placa is None:
-            return _resposta(404, "não encontrado".encode(), "text/plain; charset=utf-8")
-        return _resposta(200, placa.jpeg, "image/jpeg")
-
     def _ficha_fontes(self) -> list[dict[str, object]]:
         if self.midia is None:
             return []
@@ -309,15 +247,21 @@ class Servico:
                 "application/octet-stream",
                 (("Content-Range", f"bytes */{tamanho}"),),
             )
+        if caminho.suffix == ".mp4" and intervalo is not None:
+            inicio, fim = limitar_faixa(intervalo[0], intervalo[1], tamanho)
+            intervalo = (inicio, fim)
         inicio, fim, tamanho, corpo = ler_faixa(caminho, intervalo)
         if caminho.suffix == ".mp4":
             tipo_midia = "video/mp4"
+            cache = "public, max-age=3600"
         elif caminho.suffix == ".png":
             tipo_midia = "image/png"
+            cache = "no-store"
         else:
             tipo_midia = "image/jpeg"
+            cache = "no-store"
         if intervalo is None:
-            return _resposta(200, corpo, tipo_midia, (("Accept-Ranges", "bytes"),))
+            return _resposta(200, corpo, tipo_midia, (("Accept-Ranges", "bytes"),), cache)
         return _resposta(
             206,
             corpo,
@@ -326,6 +270,7 @@ class Servico:
                 ("Accept-Ranges", "bytes"),
                 ("Content-Range", f"bytes {inicio}-{fim - 1}/{tamanho}"),
             ),
+            cache,
         )
 
     def _transito(self, relativo: str) -> object:
